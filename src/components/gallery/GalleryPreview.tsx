@@ -17,7 +17,7 @@ import GalleryMap from "./GalleryMap";
 import type { TourStop, TravelRequest } from "../three/controls/tourStops";
 import TouchMovement from "./TouchMovement";
 import type { NavigationInput } from "../three/controls/FirstPerson";
-import { studies } from "@/src/data/studies";
+import { paintings } from "@/src/data/galleryExhibits";
 const Scene = dynamic(() => import("@/src/components/three/GalleryScene"), {
   ssr: false,
 });
@@ -520,12 +520,12 @@ export default function GalleryPreview() {
           >
             <X size={22} />
           </button>
-          <img src={studies[selected].image} alt={studies[selected].title} />
-          <span className="eyebrow">DESIGN STUDY / PLACEHOLDER</span>
-          <h1>{studies[selected].title}</h1>
-          <p>{studies[selected].description}</p>
+          <img src={paintings[selected].image} alt={paintings[selected].title} />
+          <span className="eyebrow">TEAM COLLECTION / PREVIEW</span>
+          <h1>{paintings[selected].title}</h1>
+          <p>{paintings[selected].description}</p>
           <span className="credit">
-            Original prototype composition / AZANIA project
+            Project team upload / attribution pending
           </span>
           <button className="pill-button" onClick={() => setSelected(null)}>
             Back to the room <ArrowUpRight size={18} />

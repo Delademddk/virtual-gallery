@@ -234,7 +234,7 @@ export default function IntroScene({
   return (
     <SceneBoundary onFailure={onFailure}>
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[1, 1.25]}
         frameloop={active ? "demand" : "never"}
         camera={{ position: [1.5, 2.2, 4.7], fov: 50, near: 0.1, far: 80 }}

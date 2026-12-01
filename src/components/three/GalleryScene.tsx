@@ -15,6 +15,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { ASSETS, LOCAL_ASSETS } from "@/lib/assets";
 import type { TourStop, TravelRequest } from "./controls/tourStops";
 import RibbonSculpture from "./RibbonSculpture";
+import GalleryEnvironment from "./GalleryEnvironment";
+import GalleryExhibits from "./GalleryExhibits";
 import { FirstPerson, type NavigationInput } from "./controls/FirstPerson";
 import { studies } from "@/src/data/studies";
 
@@ -41,6 +43,14 @@ function GalleryModel({ url = ASSETS.gallery }: { url?: string }) {
   const { scene } = useLoader(GalleryAssetLoader, url);
   const model = useMemo(() => {
     const clone = scene.clone(true);
+    if (url === ASSETS.gallery) {
+      // Replace authored preview copies with the team's standalone exports.
+      const replaced =
+        /^(akuaba_doll\d*|ancestor_figyre\d*|drum_body\d*|ex1_asantewa_stool|gold_weights|golden_stool|kora|nkisi\d*|Oware_board|staff_base\d*|zulu_pot|Cube(?:00[0-2]|00[4-9]|01[0-9])?)$/;
+      [...clone.children].forEach((node) => {
+        if (replaced.test(node.name)) clone.remove(node);
+      });
+    }
     clone.traverse((node) => {
       if (node instanceof THREE.Light) {
         // Blender's exported candela values overwhelm the existing web daylight.
@@ -65,7 +75,7 @@ function GalleryModel({ url = ASSETS.gallery }: { url?: string }) {
       node.receiveShadow = true;
     });
     return clone;
-  }, [scene]);
+  }, [scene, url]);
   useEffect(
     () => () => {
       model.traverse((node) => {
@@ -130,6 +140,14 @@ export function SceneContents({
   showSculpture?: boolean;
   modelUrl?: string;
 }) {
+  if (modelUrl === ASSETS.gallery) {
+    return (
+      <>
+        <GalleryModel url={modelUrl} />
+        <GalleryExhibits onSelect={onSelect} />
+      </>
+    );
+  }
   return (
     <>
       <GalleryModel url={modelUrl} />
@@ -244,7 +262,7 @@ export default function GalleryScene({
   return (
     <SceneBoundary onFailure={onFailure}>
       <Canvas
-        shadows
+        shadows="percentage"
         dpr={[1, 1.5]}
         frameloop={active ? "always" : "demand"}
         camera={{ position: galleryView, fov: 65, near: 0.1, far: 80 }}
@@ -259,6 +277,7 @@ export default function GalleryScene({
         }
       >
         <color attach="background" args={["#e6e5df"]} />
+        <GalleryEnvironment />
         <ambientLight intensity={1.3} />
         <hemisphereLight args={["#fffef6", "#98968b", 1.6]} />
         <directionalLight
