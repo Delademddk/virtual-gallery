@@ -121,3 +121,21 @@ Replaced the two identified placeholders: Look closer now presents the supplied 
 The images were rendered from the complete hosted Virtual_Gallery_Final.glb using its geometry and materials, with adjusted studio lighting for the isolated portrait. Assets are exhibit-portrait.jpg (1200 × 1500), exhibit-portrait-context.jpg (1200 × 1500), and gallery-interior.jpg (1600 × 1100), approximately 299 KB combined. Static renders keep these homepage sections lightweight without loading additional WebGL scenes. The reproducible renderer is in the task workspace at work/render-home-previews.html.
 
 Validation: production build and TypeScript passed. Browser checked all three detail buttons, image loading, real room preview, and the 390 × 844 layout with no horizontal overflow. No browser errors were observed. The preview remains available on port 3102. No new Next.js feedback candidates; changes have not been pushed or deployed.
+
+
+## Uploaded skybox — 1 December 2026
+
+Copied the uploaded 4096 × 2048 panorama from development into public/environments/skybox/rural_asphalt_road_4k.jpg. GalleryEnvironment loads the regular JPEG as sRGB with equirectangular reflection mapping, assigns it as background and reflection environment, and keeps environment intensity at 0.25 and background intensity at 0.85. The existing neutral background remains available during loading/failure; an isolated Suspense and error boundary keep an optional skybox failure from blocking room navigation. The dark homepage intro retains its own studio environment.
+
+Validation: next build --webpack and TypeScript pass. Default Turbopack build was blocked by the execution environment refusing its internal port binding; the Webpack build succeeded. Browser entered the complete hosted gallery, used drag-look, and showed the panorama through its skylights with no console errors. The temporary production QA server was stopped after validation. No push or deployment performed.
+
+Lightmaps remain unassigned until a matching UV export and mesh-to-image table arrive. See docs/blender-lightmap-handoff.md for the teammate checklist.
+
+
+## Team artifacts and paintings — 1 December 2026
+
+Imported 14 standalone artifact GLBs and eight Blender sources from development, plus all 15 uploaded painting JPEGs. GalleryExhibits renders the 14 models on individual plinths and mounts all 15 images on rear/front walls, the eastern wall and the central partition. Artifact scales are normalized by height and maximum width/depth, and western/eastern pieces face the viewing aisle. The standalone exports replace corresponding embedded preview objects, their old plinths and blank painting panels in the runtime clone only. The supplied portrait bust, kuduo and room architecture remain. The central ribbon is replaced in the walkthrough by the uploaded Gye Nyame board, with a contrasting symbol material because its export has no explicit colour factors. The homepage intro retains its original lightweight room and ribbon.
+
+Painting proportions are preserved and every image opens its corresponding detail panel. Labels follow team filenames; credits and researched descriptions remain pending. No cultural provenance is inferred. Editable artifact positions/heights and painting metadata live in src/data/galleryExhibits.ts; wall mounts are in GalleryExhibits.tsx. Tour map's central stop now targets Gye Nyame; other retained stops target the imported replacements. All geometry is included before collision/tour setup is initialized.
+
+Validation: production Webpack build and TypeScript pass, nine existing navigation tests pass, all 14 GLBs load and normalize in the layout check, and all seven entrance/tour viewing positions are clear with the updated colliders. Browser checked central/western/eastern displays, Gye Nyame contrast, skybox and painting detail selection, with no console errors. Preview server remains on port 3102 for the requested viewing session. Physical-phone performance and a full curatorial review of labels, rights, sizes and layout remain team handoffs. Not pushed or deployed.

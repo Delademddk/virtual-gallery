@@ -30,10 +30,10 @@ const definitions: {
   },
   {
     id: "ribbon",
-    title: "Rising ribbon",
-    subtitle: "Original AZANIA form study",
+    title: "Gye Nyame",
+    subtitle: "Team artifact collection",
     position: [1.5, 1.65, 2.8],
-    target: [1.5, 2.1, -0.5],
+    node: "Gye_Nyame",
   },
   {
     id: "portrait",

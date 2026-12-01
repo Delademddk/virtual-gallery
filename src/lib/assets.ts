@@ -8,4 +8,5 @@ export const ASSETS = {
 // Checked-in gallery export from development, used if the hosted asset fails.
 export const LOCAL_ASSETS = {
   gallery: "/models/gallery.glb",
+  skybox: "/environments/skybox/rural_asphalt_road_4k.jpg",
 };
