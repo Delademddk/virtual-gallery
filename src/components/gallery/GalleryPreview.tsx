@@ -27,6 +27,9 @@ export default function GalleryPreview() {
     move: { x: 0, y: 0 },
     look: { x: 0, y: 0 },
   });
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  
   const [entered, setEntered] = useState(false);
   const resumeButton = useRef<HTMLButtonElement>(null);
   const [walking, setWalking] = useState(false);
@@ -77,6 +80,14 @@ export default function GalleryPreview() {
   }, []);
   const start = (captureMouse = true) => {
     setEntered(true);
+
+      const music = audioRef.current;
+
+  if (music && music.paused) {
+    music.play().catch((error) => {
+      console.log("Music playback was blocked:", error);
+    });
+  }
     setMapOpen(false);
     setTourIndex(null);
     setTourPlaying(false);
@@ -205,6 +216,12 @@ export default function GalleryPreview() {
   }, [entered, walking, help, mapOpen, tourIndex, selected, travel]);
   return (
     <main className={`gallery-page${entered ? " gallery-page--entered" : ""}`}>
+        <audio
+      ref={audioRef}
+      src="/audio/aexbeats-safe_free-afro-beat-485507.mp3"
+      loop
+      preload="auto"
+    />
       <section
         className={`gallery-welcome${entered ? " gallery-welcome--entered" : ""}`}
         aria-label="Welcome to AZANIA"
