@@ -15,10 +15,22 @@ export type NavigationInput = {
   move: { x: number; y: number };
   look: { x: number; y: number };
 };
+
+const FINE_POINTER_QUERY = "(pointer: fine)";
+const TOUCH_CONTROLS_QUERY = "(hover: none) and (pointer: coarse)";
+
+function prefersPointerLock() {
+  return (
+    matchMedia(FINE_POINTER_QUERY).matches &&
+    !matchMedia(TOUCH_CONTROLS_QUERY).matches
+  );
+}
+
 export function FirstPerson({
   world,
   input,
   walking,
+  dragLookOnly = false,
   onPause,
   onReady,
   onSelect,
@@ -33,6 +45,7 @@ export function FirstPerson({
   world: RefObject<THREE.Group | null>;
   input: RefObject<NavigationInput>;
   walking: boolean;
+  dragLookOnly?: boolean;
   onPause: () => void;
   onReady?: () => void;
   onSelect?: (index: number) => void;
@@ -201,23 +214,31 @@ export function FirstPerson({
     function visibility() {
       if (document.hidden) pause();
     }
-    function down(e: PointerEvent) {
-      if (!walking || document.pointerLockElement === canvas || e.button !== 0)
-        return;
+    function beginDragLook(e: PointerEvent) {
       drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
     }
-    function look(e: PointerEvent) {
-      if (!walking) return;
-      if (document.pointerLockElement === canvas) {
-        input.current.look.x += e.movementX;
-        input.current.look.y += e.movementY;
-      } else if (drag.current?.id === e.pointerId) {
-        input.current.look.x += e.clientX - drag.current.x;
-        input.current.look.y += e.clientY - drag.current.y;
-        drag.current.x = e.clientX;
-        drag.current.y = e.clientY;
+    function down(e: PointerEvent) {
+      if (!walking || document.pointerLockElement === canvas || e.button !== 0)
+        return;
+      if (!dragLookOnly && prefersPointerLock() && canvas.requestPointerLock) {
+        void canvas.requestPointerLock().catch(() => beginDragLook(e));
+        return;
       }
+      beginDragLook(e);
+    }
+    function mouseLook(e: MouseEvent) {
+      if (!walking || document.pointerLockElement !== canvas) return;
+      input.current.look.x += e.movementX;
+      input.current.look.y += e.movementY;
+    }
+    function dragLook(e: PointerEvent) {
+      if (!walking || document.pointerLockElement === canvas) return;
+      if (drag.current?.id !== e.pointerId) return;
+      input.current.look.x += e.clientX - drag.current.x;
+      input.current.look.y += e.clientY - drag.current.y;
+      drag.current.x = e.clientX;
+      drag.current.y = e.clientY;
     }
     function up(e: PointerEvent) {
       if (drag.current?.id === e.pointerId) drag.current = null;
@@ -250,10 +271,11 @@ export function FirstPerson({
     document.addEventListener("visibilitychange", visibility);
     document.addEventListener("pointerlockchange", lockChange);
     canvas.addEventListener("pointerdown", down);
-    canvas.addEventListener("pointermove", look);
+    canvas.addEventListener("pointermove", dragLook);
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
     canvas.addEventListener("click", interact);
+    document.addEventListener("mousemove", mouseLook);
     return () => {
       clear();
       window.removeEventListener("keydown", keydown);
@@ -262,12 +284,13 @@ export function FirstPerson({
       document.removeEventListener("visibilitychange", visibility);
       document.removeEventListener("pointerlockchange", lockChange);
       canvas.removeEventListener("pointerdown", down);
-      canvas.removeEventListener("pointermove", look);
+      canvas.removeEventListener("pointermove", dragLook);
       canvas.removeEventListener("pointerup", up);
       canvas.removeEventListener("pointercancel", up);
       canvas.removeEventListener("click", interact);
+      document.removeEventListener("mousemove", mouseLook);
     };
-  }, [camera, gl, walking, touring, input, onPause, onSelect]);
+  }, [camera, gl, walking, touring, dragLookOnly, input, onPause, onSelect]);
 
   useEffect(
     () => () => {

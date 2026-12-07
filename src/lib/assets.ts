@@ -9,4 +9,6 @@ export const ASSETS = {
 export const LOCAL_ASSETS = {
   gallery: "/models/gallery.glb",
   skybox: "/environments/skybox/rural_asphalt_road_4k.jpg",
+  /** Drop the MP3 in public/audio/ (see Lois-Member-8 background music handoff). */
+  galleryMusic: "/audio/aexbeats-safe_free-afro-beat-485507.mp3",
 };

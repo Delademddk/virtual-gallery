@@ -26,8 +26,6 @@ export default function Intro() {
   const progressRef = useRef(0);
   const invalidateRef = useRef<(() => void) | null>(null);
   const reducedRef = useRef(false);
-  const failedRef = useRef(false);
-  const [chapter, setChapter] = useState(0);
   const [visible, setVisible] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
   const [reduced, setReduced] = useState(false);
@@ -39,7 +37,6 @@ export default function Intro() {
     setReady(true);
   }, []);
   reducedRef.current = reduced;
-  failedRef.current = failed;
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
@@ -51,7 +48,6 @@ export default function Intro() {
     media.addEventListener("change", preference);
     document.addEventListener("visibilitychange", visibility);
     let frame = 0;
-    let paintedChapter = -1;
     const update = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
@@ -59,30 +55,11 @@ export default function Intro() {
         const node = section.current;
         const bounds = node?.getBoundingClientRect();
         if (!node || !bounds) return;
-        const raw = clamp(
-          -bounds.top / Math.max(1, bounds.height - innerHeight),
-        );
-        const value = reducedRef.current || failedRef.current ? 1 : raw;
+        // The hero scrolls away with the page; the sculpture only makes a small turn.
+        const value = reducedRef.current
+          ? 0
+          : clamp(-bounds.top / Math.max(1, bounds.height));
         progressRef.current = value;
-        const reveal = clamp((value - 0.57) / 0.38);
-        node.style.setProperty("--reveal", reveal.toFixed(4));
-        node.style.setProperty(
-          "--glyph-motion",
-          (reducedRef.current ? 0 : Math.sin(value * Math.PI)).toFixed(4),
-        );
-        node.style.setProperty(
-          "--intro-ink",
-          `rgb(${Math.round(239 - reveal * 217)},${Math.round(239 - reveal * 216)},${Math.round(232 - reveal * 212)})`,
-        );
-        node.style.setProperty(
-          "--intro-muted",
-          `rgb(${Math.round(180 - reveal * 94)},${Math.round(185 - reveal * 96)},${Math.round(178 - reveal * 96)})`,
-        );
-        const nextChapter = value < 0.28 ? 0 : value < 0.66 ? 1 : 2;
-        if (nextChapter !== paintedChapter) {
-          paintedChapter = nextChapter;
-          setChapter(nextChapter);
-        }
         invalidateRef.current?.();
       });
     };
@@ -103,52 +80,25 @@ export default function Intro() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!reduced && !failed) return;
-    progressRef.current = 1;
-    setChapter(2);
-    const node = section.current;
-    if (node) {
-      node.style.setProperty("--reveal", "1");
-      node.style.setProperty("--glyph-motion", "0");
-      node.style.setProperty("--intro-ink", "rgb(22,23,20)");
-      node.style.setProperty("--intro-muted", "rgb(86,89,82)");
-    }
-    invalidateRef.current?.();
-  }, [reduced, failed]);
-
-  const statement =
-    chapter === 0 ? (
-      <>
-        Art, beyond
-        <br />
-        the frame.
-      </>
-    ) : chapter === 1 ? (
-      <>
-        Stories with
-        <br />
-        dimension.
-      </>
-    ) : (
-      <>
-        A new
-        <br />
-        perspective.
-      </>
-    );
+  const statement = (
+    <>
+      Art, beyond
+      <br />
+      the frame.
+    </>
+  );
 
   return (
     <section
       id="top"
       ref={section}
-      className={`cinematic-intro ${reduced ? "cinematic-still" : ""}`}
+      className={`cinematic-intro cinematic-flow ${reduced ? "cinematic-still" : ""}`}
       aria-label="AZANIA sculpture and gallery introduction"
     >
       <div className="cinematic-stage">
         <div className="cinematic-canvas" aria-hidden="true">
           {failed ? (
-            <img src="/images/gallery-interior.jpg" alt="" />
+            <img src="/images/gallery-interior.jpg" alt="" style={{ filter: "brightness(0.2)" }} />
           ) : (
             <Scene
               progressRef={progressRef}
@@ -205,20 +155,12 @@ export default function Intro() {
           <a href="#collection" className="cinematic-scroll">
             <ArrowDown size={14} />
             <span>
-              {reduced
-                ? "EXPLORE THE COLLECTION"
-                : "SCROLL TO REVEAL THE SPACE"}
+              {reduced ? "EXPLORE THE COLLECTION" : "EXPLORE THE COLLECTION"}
             </span>
           </a>
-          <span className="cinematic-chapter">
-            {chapter === 0
-              ? "01 / FORM"
-              : chapter === 1
-                ? "02 / PERSPECTIVE"
-                : "03 / THE GALLERY"}
-          </span>
+          <span className="cinematic-chapter">SCULPTURE / AZANIA</span>
           <a href="#collection" className="cinematic-skip">
-            Skip intro ↗
+            View collection
           </a>
         </div>
         {!ready && (
