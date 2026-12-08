@@ -30,10 +30,10 @@ const definitions: {
   },
   {
     id: "ribbon",
-    title: "Gye Nyame",
-    subtitle: "Team artifact collection",
+    title: "Central arch",
+    subtitle: "Gallery architecture",
     position: [1.5, 1.65, 2.8],
-    node: "Gye_Nyame",
+    node: "Arch_Main_Structure",
   },
   {
     id: "portrait",
