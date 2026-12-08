@@ -1,3 +1,13 @@
+> **Status: ARCHIVED (historical log, 14 November – 7 December 2026).**
+> This was the running integration log for the `codex/azania-redesign` branch. It is kept for its team handoffs and test evidence.
+> Several sections are **superseded**. These no longer match the code:
+> - the dark rotating-sculpture homepage opening (`IntroScene.tsx` and `RibbonSculpture.tsx` are no longer used by any page);
+> - the pinned artwork fan and the pinned falling-pass finale (replaced on 8 December 2026, see [design-and-animation.md](../design-and-animation.md));
+> - "no loading percentage is shown" (the welcome screen now shows real loaded/total file counts);
+> - "Start walking requests mouse lock" (the current UI always uses drag-to-look; see [architecture.md](../architecture.md)).
+>
+> For current information, start at the [README](../../README.md).
+
 # AZANIA: first integration pass
 
 Branch: `codex/azania-redesign`. Retains Next.js and imports the team's updated `public/models/gallery.glb` from `origin/development` at `171a19d`. The Sketchfab model is reference material and has not been imported.
@@ -129,7 +139,7 @@ Copied the uploaded 4096 × 2048 panorama from development into public/environme
 
 Validation: next build --webpack and TypeScript pass. Default Turbopack build was blocked by the execution environment refusing its internal port binding; the Webpack build succeeded. Browser entered the complete hosted gallery, used drag-look, and showed the panorama through its skylights with no console errors. The temporary production QA server was stopped after validation. No push or deployment performed.
 
-Lightmaps remain unassigned until a matching UV export and mesh-to-image table arrive. See docs/blender-lightmap-handoff.md for the teammate checklist.
+Lightmaps remain unassigned until a matching UV export and mesh-to-image table arrive. See [blender-lightmap-handoff.md](../blender-lightmap-handoff.md) for the teammate checklist.
 
 
 ## Team artifacts and paintings — 1 December 2026

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { ArrowUpRight, MousePointer2, Move, ScanEye, Plus } from "lucide-react";
 import { type CSSProperties } from "react";
-import { useScrollProgress } from "@/src/hooks/useScrollProgress";
+import { useReveal } from "@/src/hooks/useReveal";
+import { RevealLines } from "./MotionSection";
 
 const steps = [
   {
@@ -13,12 +14,12 @@ const steps = [
   },
   {
     title: "Find your angle",
-    text: "Use WASD or arrow keys to walk and your mouse to look. On a phone, drag the joystick and drag the scene to look around.",
+    text: "Use WASD or arrow keys to walk and drag the scene to look. On a phone, drag the joystick and drag the scene to look around.",
     icon: Move,
   },
   {
     title: "Follow a detail",
-    text: "Select a framed study to read about it. Close the information panel when you are ready to continue.",
+    text: "Select a framed artwork to read about it. Close the information panel when you are ready to continue.",
     icon: ScanEye,
   },
 ];
@@ -46,30 +47,30 @@ const questions = [
 ];
 
 export default function VisitGuide() {
-  const ref = useScrollProgress<HTMLElement>();
+  const ref = useReveal<HTMLElement>();
   return (
-    <section ref={ref} id="visit-guide" className="visit-guide section-wrap">
-      <div className="section-label">
+    <section
+      ref={ref}
+      id="visit-guide"
+      className="visit-guide section-wrap flow-section"
+    >
+      <div className="section-label reveal" data-reveal="">
         <span>06 / YOUR VISIT</span>
         <span>COME CURIOUS. TAKE YOUR TIME.</span>
       </div>
       <div className="guide-heading">
-        <h2>
+        <RevealLines>
           A little guidance.
-          <br />
           <i>A lot to discover.</i>
-        </h2>
-        <p>
+        </RevealLines>
+        <p className="reveal reveal-late" data-reveal="">
           There is no single way to look at art. Here is how to make your first
           visit your own.
         </p>
       </div>
-      <ol className="visit-steps">
+      <ol className="visit-steps reveal-stagger" data-reveal="">
         {steps.map((step, index) => (
-          <li
-            key={step.title}
-            style={{ "--step-index": index } as CSSProperties}
-          >
+          <li key={step.title} style={{ "--i": index } as CSSProperties}>
             <div className="visit-step-top">
               <span className="visit-step-number">0{index + 1}</span>
               <step.icon size={28} strokeWidth={1.2} />
@@ -81,17 +82,18 @@ export default function VisitGuide() {
       </ol>
       <div className="visit-faq">
         <div className="faq-heading">
-          <span className="eyebrow">BEFORE YOU STEP INSIDE</span>
-          <h3>
+          <span className="eyebrow reveal" data-reveal="">
+            BEFORE YOU STEP INSIDE
+          </span>
+          <RevealLines as="h3">
             Good to
-            <br />
             <i>know.</i>
-          </h3>
+          </RevealLines>
           <Link href="/gallery" className="underlined-link">
             Enter the gallery <ArrowUpRight size={18} />
           </Link>
         </div>
-        <div className="faq-list">
+        <div className="faq-list reveal reveal-late" data-reveal="">
           {questions.map((item) => (
             <details key={item.question}>
               <summary>

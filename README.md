@@ -1,36 +1,111 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AZANIA — a virtual gallery for Ghanaian art and cultural heritage
 
-## Getting Started
+AZANIA is a student group project (CSSD 315). It has two parts:
 
-First, run the development server:
+- **The website** (`/`): an editorial homepage introducing the collection, curatorial themes and how to visit.
+- **The 3D gallery** (`/gallery`): a Blender-built room you can walk through in the browser, with artifact models, wall paintings, a map and a guided tour.
+
+The project is **in development**. The room, navigation and exhibits work, but exhibit descriptions, credits and image rights are still being researched (see [Project status](#project-status)).
+
+## Technology
+
+| Area | Used |
+| --- | --- |
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| 3D | Three.js 0.187, React Three Fiber 9, drei 10 |
+| Styling | Tailwind CSS 4 import plus hand-written CSS in `app/globals.css` |
+| Icons | lucide-react |
+| Fonts | Bodoni Moda 600 (self-hosted, SIL Open Font License) for the AZANIA wordmark; Arial/Helvetica and Georgia system fonts elsewhere |
+| 3D content | Blender exports (`.glb`) |
+
+No animation library, backend, database or analytics is used.
+
+## Getting started
+
+**Requirements:** Node.js **20.9 or newer** to run the site (Next.js 16 requirement). The navigation tests need a newer Node; see [Testing](docs/testing.md#automated-checks).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci          # install exact dependency versions from package-lock.json
+npm run dev     # start the development server at http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Other commands:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run build                    # production build, includes TypeScript checking (verified 8 Dec 2026)
+npm run start                    # serve the production build after `npm run build`
+node --test tests/               # 9 collision/route tests; needs Node 22.18+ (verified on Node 25 and 26, fails on Node 20)
+npx oxlint app src               # lint (see note below; verified 8 Dec 2026)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+> `npm run lint` currently **fails**: `eslint.config.mjs` imports a path that the installed `eslint-config-next@15` does not provide (the project uses Next.js 16). Use `npx oxlint app src` until this is fixed.
 
-## Learn More
+### Environment variables
 
-To learn more about Next.js, take a look at the following resources:
+**None are required.** The code does not read any `process.env` values. The hosted model URL is set in `src/lib/assets.ts`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## What works today
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Feature | Status |
+| --- | --- |
+| Homepage: hero, collection grid with preview dialog, curatorial themes, "Look closer" exercise, visitor guide and FAQ, invitation finale | Complete |
+| Gallery welcome screen with real loading progress and error/retry | Complete |
+| First-person walking: WASD/arrow keys, drag to look, on-screen joystick for touch | Complete |
+| Collision with walls, partitions and exhibits | Complete (9 automated tests) |
+| Pause menu, help, return to entrance | Complete |
+| Gallery map with thumbnails and jump-to-display | Complete |
+| Guided tour (7 stops, automatic or manual) | Complete |
+| 14 artifact models on plinths and 15 wall paintings with information panels | Complete, but labels, descriptions and credits are **placeholders** |
+| Skybox seen through the skylights | Complete |
+| Lighting | **Prototype**: exported Blender lights are scaled down for the web preview |
+| Background music | Complete: loops after Enter and pauses with the gallery. **Licence To be confirmed** |
+| Baked lightmaps | **Not connected**: images exist in `public/textures/lightmaps/` and are waiting on a matching Blender export |
+| Mouse-lock look | **Code present but not enabled** by the current interface |
+| Audio guides and transcripts, verified exhibit captions, cube-map reflections, refraction, deployment | **Planned** |
 
-## Deploy on Vercel
+## Project status
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Known limitations:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Exhibit names follow the team's filenames. **Historical descriptions, attribution and image rights have not been verified.** No cultural provenance has been inferred.
+- The full gallery model is **68 MB** and is downloaded from a hosted bucket on every first visit. If that fails, a smaller checked-in room (without the hosted model's embedded details) is used instead.
+- Layout has been tested in browser viewports only. **Physical phone and tablet testing is still outstanding.**
+- Deployment: **To be confirmed.** There is no deployment configuration in the repository.
+- Project licence: **To be confirmed.** There is no `LICENSE` file.
+
+## Folder structure
+
+```text
+app/                    Next.js routes: page.tsx (homepage), gallery/page.tsx, layout.tsx, globals.css (all styles)
+src/
+  components/layout/    Homepage sections (Intro, CollectionThemes, CloserLook, VisitGuide, …)
+  components/gallery/   Gallery UI: GalleryPreview (welcome, header, panels), GalleryMap, TouchMovement, StudyCollection
+  components/three/     3D scene: GalleryScene, GalleryExhibits, GalleryEnvironment
+    controls/           First-person controller, tour stops, route planner
+    collision/          Collision world (walls, exhibits, floor)
+  data/                 Exhibit data: galleryExhibits.ts (3D), studies.ts (homepage cards)
+  hooks/                Scroll and reveal animation hooks
+  lib/assets.ts         Hosted and local asset URLs
+public/                 Files served to the browser: models, images, skybox, fonts, lightmaps
+assets/                 Empty placeholders for source files (artwork, audio, Blender)
+docs/                   Project documentation (below)
+tests/                  Node tests for collision and routing
+```
+
+Folders that only contain `.gitkeep` are placeholders and are not used by the code.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): how the homepage and the 3D gallery are built, and how loading, movement, collision, map and tour work
+- [Assets and Blender](docs/assets-and-blender.md): where assets live, how to add an exhibit, export rules, licences
+- [Blender lightmap handoff](docs/blender-lightmap-handoff.md): checklist for the baked-lighting export
+- [Design and animation](docs/design-and-animation.md): colours, type, responsive rules and motion
+- [Testing](docs/testing.md): commands, browser checklist and outstanding device checks
+- [Contributing](CONTRIBUTING.md): branches, pull requests and checks
+- [QA evidence](docs/qa/responsive-qa-2026-12-07.md) and the [archived integration log](docs/archive/integration-log-2026-11-to-12.md)
+
+`AGENTS.md` contains instructions for AI coding tools and is maintained by `next dev`; do not edit it by hand.
+
+## Team
+
+Contributors and roles: **To be confirmed.** Add names and responsibilities here.

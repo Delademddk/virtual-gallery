@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -19,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { useProgress } from "@react-three/drei";
 import GalleryMap from "./GalleryMap";
 import type { TourStop, TravelRequest } from "../three/controls/tourStops";
 import TouchMovement from "./TouchMovement";
@@ -55,6 +57,37 @@ function GallerySidePanel({
       <div className="gallery-panel__body">{children}</div>
       <div className="gallery-panel__footer">{footer}</div>
     </aside>
+  );
+}
+
+/** Real loader counts from three's default loading manager. */
+function LoadingProgress() {
+  const loaded = useProgress((state) => state.loaded);
+  const total = useProgress((state) => state.total);
+  const fraction = total ? Math.min(1, loaded / total) : 0;
+  const preparing = total > 0 && loaded >= total;
+  return (
+    <>
+      <span
+        className="gallery-progress"
+        role="progressbar"
+        aria-label="Gallery loading progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(fraction * 100)}
+        style={{ "--progress": fraction } as CSSProperties}
+      >
+        <span />
+      </span>
+      <span>
+        {preparing
+          ? "Files loaded. Preparing the room…"
+          : "Bringing the space into view."}{" "}
+        <span className="gallery-progress-label" aria-hidden="true">
+          {total ? `${loaded} / ${total} files` : ""}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -117,7 +150,7 @@ export default function GalleryPreview() {
         setWalking(true);
         setHintVisible(true);
         setMouseNotice(
-          "You’re at the viewing position. Click the scene to look with the mouse.",
+          "You’re at the viewing position. Drag the scene to look around.",
         );
       }
     },
@@ -141,7 +174,7 @@ export default function GalleryPreview() {
       /* Browsers block autoplay until the visitor interacts with the gallery. */
     });
   }, []);
-  const [dragLookOnly, setDragLookOnly] = useState(false);
+  const [dragLookOnly, setDragLookOnly] = useState(true);
   const acquireMouseLook = useCallback((captureMouse: boolean) => {
     if (!captureMouse) return;
     queueMicrotask(() => {
@@ -153,7 +186,7 @@ export default function GalleryPreview() {
     });
   }, []);
   const beginWalk = useCallback(
-    (captureMouse = true) => {
+    (captureMouse = false) => {
       setDragLookOnly(!captureMouse);
       setEntered(true);
       setMapOpen(false);
@@ -171,7 +204,7 @@ export default function GalleryPreview() {
     [acquireMouseLook, playGalleryMusic],
   );
   const resumeWalk = useCallback(
-    (captureMouse = true) => {
+    (captureMouse = false) => {
       setDragLookOnly(!captureMouse);
       setWalking(true);
       setHintVisible(true);
@@ -339,10 +372,7 @@ export default function GalleryPreview() {
             ) : ready ? (
               <span>Your visit is ready.</span>
             ) : (
-              <>
-                <span className="gallery-loading-line" aria-hidden="true" />
-                <span>Bringing the space into view.</span>
-              </>
+              <LoadingProgress />
             )}
           </div>
         </div>
@@ -441,7 +471,7 @@ export default function GalleryPreview() {
                 className={`gallery-walk-hint ${touchControls ? "gallery-walk-hint--joystick" : ""}`}
               >
                 <span className="desktop-walk-hint">
-                  WASD / arrow keys to walk · Mouse to look · Esc to pause
+                  WASD / arrow keys to walk · Drag to look · Esc to pause
                 </span>
                 <span className="mobile-walk-hint">
                   Drag the joystick to walk · Drag the scene to look
@@ -472,12 +502,6 @@ export default function GalleryPreview() {
                 onClick={() => resumeWalk()}
               >
                 Continue exploring
-              </button>
-              <button
-                className="gallery-pause-link"
-                onClick={() => resumeWalk(false)}
-              >
-                Continue with drag look
               </button>
               <div className="gallery-pause-secondary">
                 <button onClick={() => setHelp(true)}>Controls</button>
@@ -605,15 +629,14 @@ export default function GalleryPreview() {
           <span className="eyebrow">YOUR FIRST LOOK</span>
           <h1>A space to explore.</h1>
           <p>
-            Select Enter gallery, then use W/A/S/D or arrow keys to move. Move
-            the mouse to look around. If mouse lock is unavailable, hold and
-            drag the scene instead. Escape pauses and releases the mouse.
+            Select Enter gallery, then use W/A/S/D or arrow keys to move. Hold
+            and drag the scene to look around. Your cursor stays available for
+            Map, Tour and Help. Escape pauses your walk.
           </p>
           <p>
             On a touch screen, drag the joystick to walk and drag the scene with
             another finger to look. Walls and exhibits block your path. Select a
-            prototype frame to read about it; while mouse-locked, aim the
-            crosshair at a nearby frame and click. Audio guides are still
+            frame to read about it. Audio guides are still
             planned.
           </p>
           <button

@@ -1,36 +1,32 @@
-// Original layout studies. Replace with verified exhibits from the research team.
+// Previews rendered from the actual gallery artifact models.
 export const studies = [
   {
-    id: "study-01",
-    title: "Rhythm & repetition",
-    category: "Composition study",
-    image: "/studies/study-01.svg",
-    description:
-      "An original geometric layout study used to explore scale and rhythm. This is a design placeholder, not an attributed Ghanaian artwork.",
+    "id": "golden-stool",
+    "title": "Golden stool",
+    "category": "Stool",
+    "image": "/images/artifacts/golden-stool.jpg",
+    "description": "Golden stool, rendered from the artifact model displayed in the AZANIA gallery. Explore the gallery to see the object in its exhibition setting."
   },
   {
-    id: "study-02",
-    title: "A space between",
-    category: "Form study",
-    image: "/studies/study-02.svg",
-    description:
-      "An original study of intersecting forms, made for this prototype. The research team will replace it with an approved exhibit and its verified history.",
+    "id": "kora",
+    "title": "Kora",
+    "category": "Musical instrument",
+    "image": "/images/artifacts/kora.jpg",
+    "description": "Kora, rendered from the artifact model displayed in the AZANIA gallery. Explore the gallery to see the object in its exhibition setting."
   },
   {
-    id: "study-03",
-    title: "Lines of connection",
-    category: "Pattern study",
-    image: "/studies/study-03.svg",
-    description:
-      "An original line composition for testing artwork framing and interaction. It does not represent a traditional symbol or documented cultural object.",
+    "id": "akuaba",
+    "title": "Akuaba doll",
+    "category": "Figure",
+    "image": "/images/artifacts/akuaba.jpg",
+    "description": "Akuaba doll, rendered from the artifact model displayed in the AZANIA gallery. Explore the gallery to see the object in its exhibition setting."
   },
   {
-    id: "study-04",
-    title: "In a new light",
-    category: "Colour study",
-    image: "/studies/study-04.svg",
-    description:
-      "An original colour-block study for the exhibition prototype. Final images, audio and credits will be supplied by the group’s content team.",
-  },
+    "id": "gye-nyame",
+    "title": "Gye Nyame",
+    "category": "Symbol",
+    "image": "/images/artifacts/gye-nyame.jpg",
+    "description": "Gye Nyame, rendered from the artifact model displayed in the AZANIA gallery. Explore the gallery to see the object in its exhibition setting."
+  }
 ] as const;
 export type Study = (typeof studies)[number];

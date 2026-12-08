@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { ArrowUpRight, Plus } from "lucide-react";
-import { useScrollProgress } from "@/src/hooks/useScrollProgress";
+import { useReveal } from "@/src/hooks/useReveal";
+import { RevealLines } from "./MotionSection";
 
 const details = [
   {
@@ -44,14 +45,15 @@ const details = [
   },
 ];
 
+// One layer per distinct photograph: switching views zooms within a layer
+// and crossfades between layers, so the window never changes size.
+const layers = [...new Set(details.map((item) => item.image))];
+
 export default function CloserLook() {
-  const ref = useScrollProgress<HTMLElement>();
+  const ref = useReveal<HTMLElement>();
   const [active, setActive] = useState(0);
   const detail = details[active];
   const style = {
-    "--detail-scale": detail.scale,
-    "--detail-x": `${detail.x}%`,
-    "--detail-y": `${detail.y}%`,
     "--marker-x": `${detail.markerX}%`,
     "--marker-y": `${detail.markerY}%`,
   } as CSSProperties;
@@ -59,37 +61,54 @@ export default function CloserLook() {
     <section
       ref={ref}
       id="closer-look"
-      className="closer-look section-wrap"
+      className="closer-look section-wrap flow-section"
       style={style}
     >
-      <div className="section-label">
+      <div className="section-label reveal" data-reveal="">
         <span>04 / THE ART OF NOTICING</span>
         <span>A SMALL DETAIL CAN CHANGE THE WHOLE VIEW.</span>
       </div>
       <div className="closer-layout">
         <div className="closer-intro">
-          <span className="eyebrow">TAKE A SECOND LOOK</span>
-          <h2>
+          <span className="eyebrow reveal" data-reveal="">
+            TAKE A SECOND LOOK
+          </span>
+          <RevealLines>
             Look
-            <br />
             <i>closer.</i>
-          </h2>
-          <p>
+          </RevealLines>
+          <p className="reveal reveal-late" data-reveal="">
             You do not need the right words to begin. Start with a question.
           </p>
           <Link href="/gallery" className="underlined-link">
             Try it in the gallery <ArrowUpRight size={18} />
           </Link>
         </div>
-        <div className="detail-visual">
+        <div className="detail-visual reveal reveal-image" data-reveal="">
           <div className="detail-image-window">
-            <img
-              src={detail.image}
-              alt={detail.alt}
-              width={1200}
-              height={1500}
-              loading="lazy"
-            />
+            {layers.map((src) => {
+              const current = detail.image === src;
+              const view = current ? detail : { scale: 1, x: 0, y: 0 };
+              return (
+                <img
+                  key={src}
+                  src={src}
+                  alt={current ? detail.alt : ""}
+                  aria-hidden={!current}
+                  className={current ? "is-active" : undefined}
+                  width={1200}
+                  height={1500}
+                  loading="lazy"
+                  style={
+                    {
+                      "--detail-scale": view.scale,
+                      "--detail-x": `${view.x}%`,
+                      "--detail-y": `${view.y}%`,
+                    } as CSSProperties
+                  }
+                />
+              );
+            })}
             <span className="detail-reticle" aria-hidden="true">
               <Plus size={20} />
             </span>
@@ -118,11 +137,22 @@ export default function CloserLook() {
               </button>
             ))}
           </div>
-          <div className="detail-note" key={active} aria-live="polite">
-            <span className="detail-note-index">0{active + 1}</span>
-            <h3>{detail.heading}</h3>
-            <p>{detail.text}</p>
+          <div className="detail-notes">
+            {details.map((item, index) => (
+              <div
+                key={item.title}
+                className={`detail-note${active === index ? " is-active" : ""}`}
+                aria-hidden={active !== index}
+              >
+                <span className="detail-note-index">0{index + 1}</span>
+                <h3>{item.heading}</h3>
+                <p>{item.text}</p>
+              </div>
+            ))}
           </div>
+          <p className="sr-only" aria-live="polite">
+            {`${detail.title}: ${detail.heading}`}
+          </p>
           <p className="detail-source-note">
             Rendered from the team’s 3D gallery. Exhibit identification and
             historical context are being verified.
