@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { type CSSProperties } from "react";
-import { useScrollProgress } from "@/src/hooks/useScrollProgress";
+import { useReveal } from "@/src/hooks/useReveal";
 import { studies } from "@/src/data/studies";
 
 const passes = [
@@ -17,12 +17,12 @@ const passes = [
   { x: 73, turn: 6, land: 220 },
 ];
 export default function AdmissionFinale() {
-  const ref = useScrollProgress<HTMLElement>("pinned");
+  const ref = useReveal<HTMLElement>();
   return (
     <section
       ref={ref}
       id="admission"
-      className="admission-finale"
+      className="admission-finale flow-section"
       aria-label="Visit AZANIA"
     >
       <div className="admission-stage">
@@ -47,9 +47,17 @@ export default function AdmissionFinale() {
           <span className="admission-kicker">
             NO TICKET REQUIRED. JUST CURIOSITY.
           </span>
-          <h2>
-            <span>Step</span>
-            <span>
+          <h2 className="reveal-lines" data-reveal="">
+            <span
+              className="reveal-line"
+              style={{ "--line": 0 } as CSSProperties}
+            >
+              Step
+            </span>
+            <span
+              className="reveal-line"
+              style={{ "--line": 1 } as CSSProperties}
+            >
               <i>inside.</i>
             </span>
           </h2>
@@ -69,7 +77,7 @@ export default function AdmissionFinale() {
             </span>
           </span>
         </Link>
-        <div className="admission-passes" aria-hidden="true">
+        <div className="admission-passes" data-reveal="" aria-hidden="true">
           {passes.map((pass, i) => (
             <div
               key={i}
@@ -79,7 +87,7 @@ export default function AdmissionFinale() {
                   "--pass-x": pass.x,
                   "--pass-turn": pass.turn,
                   "--pass-land": pass.land,
-                  "--pass-delay": i * 0.037,
+                  "--pass-delay": i,
                 } as CSSProperties
               }
             >

@@ -1,0 +1,136 @@
+# Assets and Blender
+
+Where every asset lives, which ones the website actually uses, and how to add or export new ones. Checked against the code on 8 December 2026.
+
+Anything in `public/` is served at the site root: `public/images/gallery-interior.jpg` becomes `/images/gallery-interior.jpg`. It can also be downloaded by anyone once the site is deployed.
+
+## 1. Asset inventory
+
+### Connected to the website
+
+| Asset | Location | Used by |
+| --- | --- | --- |
+| Final gallery room (68 MB) | Hosted: `ASSETS.gallery` in `src/lib/assets.ts` | `/gallery` (first choice) |
+| Fallback gallery room | `public/models/gallery.glb` | `/gallery` if the hosted file fails |
+| 14 artifact models | `public/models/vg_artifacts/*.glb` (all 14 `.glb` files) | `/gallery`, listed in `src/data/galleryExhibits.ts` |
+| 15 paintings | `public/images/paintings/*.jpg` | `/gallery` walls and information panels |
+| Skybox panorama (4096 × 2048) | `public/environments/skybox/rural_asphalt_road_4k.jpg` | `/gallery` background through the skylights |
+| Hero photograph | `public/images/gallery-entrance-current.jpg` | Homepage hero |
+| Artifact renders | `public/images/artifacts/{golden-stool,kora,akuaba,gye-nyame}.jpg` | Homepage collection cards and theme images |
+| Portrait renders | `public/images/exhibit-portrait.jpg`, `exhibit-portrait-context.jpg` | Homepage "Look closer" |
+| Room render | `public/images/gallery-interior.jpg` | Homepage "Beyond the frame" |
+| Background music (5.7 MB MP3, 256 kbps) | `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` | `/gallery`, via `LOCAL_ASSETS.galleryMusic` |
+| Wordmark font | `public/fonts/bodoni-moda-600.ttf` | Loaded in `app/layout.tsx` |
+
+> `public/images/artifacts/` and `public/images/gallery-entrance-current.jpg` are **not yet committed to git**. Commit them with the code that uses them, or the homepage will show broken images for everyone else.
+
+### In the repository but NOT connected
+
+| Asset | Location | Status |
+| --- | --- | --- |
+| Baked lightmaps `BAKE1–8.png`, `BAKE_FLOOR.png` | `public/textures/lightmaps/` | Waiting for a matching export, see [section 6](#6-baked-lighting-lightmaps) |
+| 8 Blender source files for artifacts | `public/models/vg_artifacts/*.blend` | Source files only |
+| `Ghana_Virtual_Gallery_V1.blend`, `BlenderPractice.blend`, `BlenderPractice.blend1` | `public/models/` | Source or practice files |
+| `demo.txt`, `second_demo.txt`, `second_demo copy.txt` | `public/models/` | Git practice files from early commits |
+| `study-01.svg` … `study-04.svg` | `public/studies/` | Old geometric placeholders, no longer referenced |
+| `gallery-poster.svg` | `public/` | Only used by the unused `IntroScene.tsx` |
+| `file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg` | `public/` | Next.js starter files |
+
+Empty placeholder folders (only `.gitkeep`): `public/artworks/`, `public/environments/cubemap/`, `public/models/building/`, `public/models/exhibits/`, `public/textures/materials/`, and everything under `assets/`.
+
+**Team decision needed (To be confirmed):** whether to move `.blend` sources out of `public/`, for example into the existing `assets/blender/`, and whether to delete the demo and starter files. They are publicly downloadable from a deployed site and add weight to every clone. Nothing has been moved, because moving files is a team decision.
+
+### Audio
+
+The background track `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` is loaded through `LOCAL_ASSETS.galleryMusic`.
+
+- **Origin:** Amankwah Lois Nana Ekua added it to the `Lois-Member-8` branch (commit `b7d2a8f`, 8 Dec 2026). It was copied from that branch on its own, without merging the branch.
+- **Licence:** where the track came from and its licence are **To be confirmed**.
+- **To replace it:** keep the same file name, or change `galleryMusic` in `src/lib/assets.ts`. Keep tracks short and compressed; this one is 5.7 MB.
+- **Planned, not built:** audio guides, transcripts and a volume or mute control.
+
+## 2. How to add or replace an exhibit
+
+### Add a 3D artifact
+
+Since 8 December 2026 the artifacts are part of the hosted room model (`ASSETS.gallery`), not separate files placed by code.
+
+1. Model the object in the room in Blender and give it a clear, stable object name, e.g. `my_object`. Re-export and upload the room model (see [section 4](#4-blender-export-rules)).
+2. To make it an exhibit visitors can open, add it to `artifactExhibits` in `src/data/exhibits.ts` with a regular expression matching its object name, e.g. `["my-object", "My object", /^my_object\d*$/]`. Three.js removes dots from names, so `my_object.001` becomes `my_object001`; `\d*` covers those parts.
+3. Optionally add a static render as the fourth value (`/images/...jpg`). It is the fallback when 3D cannot load, and adds a "Photo" toggle.
+4. Run the app and walk around the object. It should block movement, highlight on hover, and open in the exhibit view.
+
+To make the object a tour stop, add an entry to `definitions` in `src/components/three/controls/tourStops.ts` with `node: "<name>"` and a clear viewing `position`.
+
+### Exhibit text, sources and audio guides
+
+Every exhibit visitors can open is listed in `src/data/exhibits.ts`. The exhibit view shows **only fields that exist**; it never fills gaps.
+
+- **Painting text** lives in `public/arts-history/<file>.txt`: the title on the first line, then one paragraph per line. The first paragraph is the introduction, the second the Overview tab, and the rest the History tab. It is loaded when the exhibit is opened.
+- **Artifacts** have no text yet and show "Research in progress".
+- **Cultural origin and date** (`origin`, `period`): add them only when verified. They appear above the tabs.
+- **Credits and sources** (`credits`): replace the "not yet recorded" entries as sources are confirmed.
+- **Audio guide** (`audio`): add `{ src: "/audio/<file>.mp3", transcript: "…", credit: "…" }`. Without it the view shows "Audio guide coming soon". The recording loads only when the visitor presses Play.
+
+### Add or replace a painting
+
+1. Add `Title.jpg` to `public/images/paintings/`. The file name becomes the displayed title.
+2. Add `"Title"` to `paintingTitles` in `src/data/galleryExhibits.ts`.
+3. There are exactly **15 wall mounts** (`mounts` in `GalleryExhibits.tsx`). A 16th painting needs a new mount, a wall position with x/y/z and rotation. Otherwise it will not appear correctly.
+
+To replace an image, overwrite the file and keep the same name.
+
+### Homepage images
+
+Homepage images are ordinary JPEGs referenced directly in components and `src/data/studies.ts`. Keep them under about 300 KB where possible.
+
+## 3. Naming, scale, orientation and position
+
+| Rule | Why |
+| --- | --- |
+| Keep wall and door object names starting with `Wall_`, `Partition_`, `Arch_Main`, `Arch_Front`, `Main_Door`, `Rear_Door` (or the existing `Rear_Boor`) or `Window_` | Only these names get exact collision. Others are treated as boxes. |
+| Keep the floor object named `Gallery_Floor`, with its top at y = 0 | Sets the walkable area and floor height |
+| Keep the floor about 36 × 16 units, centred on the origin | Map, mounts, tour positions and spawn assume this layout |
+| Keep `African_bust`, `golden_stool`, `Oware_board`, `zulu_pot`, `kora` and `Gye_Nyame` names | Tour stops look these up |
+| Keep the entrance area near `[0, 6]` (x, z) clear | Visitors start there |
+| Artifact scale and origin do not matter much | Each artifact is re-centred and resized from `height` |
+| Artifact front should face the visitor in Blender's **Front view (Numpad 1)**, i.e. the side facing −Y | Becomes +Z in glTF, which faces the entrance. Pieces on the west and east walls are turned automatically. |
+
+Real-world size of one unit (e.g. 1 unit = 1 metre): **To be confirmed** by the modelling team.
+
+## 4. Blender export rules
+
+- Export **glTF Binary (`.glb`)** with Blender's built-in glTF exporter, **+Y Up** (default), with normals, UVs and materials.
+- Apply transforms before export if an object appears rotated or scaled unexpectedly.
+- The hosted room was exported with Blender glTF exporter v5.2.41. To update the hosted room, upload the new file to the hosting bucket (**access details To be confirmed**) or change `ASSETS.gallery`. **Uploading a `.blend` does not update the website.**
+- Keep files small. The room is already 68 MB. Prefer reasonable texture sizes, and test load time on a phone.
+- Light intensities from Blender are scaled by 0.002 in the browser. Do not tune lights in Blender to compensate without telling the web team.
+- Glass with transmission is excluded from shadow casting automatically.
+
+## 5. Skybox and textures
+
+- Skybox: a regular sRGB JPEG equirectangular panorama. Replace the file at the same path to change it. HDR files are not supported by the current loader.
+- `public/environments/cubemap/` and `public/textures/materials/` are empty. Cube-map reflections are planned, not built.
+
+## 6. Baked lighting (lightmaps)
+
+The PNGs in `public/textures/lightmaps/` **cannot be connected yet.** The site needs a model exported with a second UV set (`TEXCOORD_1`) and a table matching each bake image to its mesh. Three.js does not apply Blender bake images automatically.
+
+The full checklist for the modelling team is in **[blender-lightmap-handoff.md](blender-lightmap-handoff.md)**.
+
+## 7. Attribution and licences
+
+| Asset | Source / licence |
+| --- | --- |
+| Bodoni Moda font | SIL Open Font License 1.1. Licence file: `public/fonts/Bodoni-Moda-OFL.txt` |
+| Gallery room and artifact models | Made by the project team (individual authors **To be confirmed**) |
+| 15 painting images | **To be confirmed.** Many show real artworks, places and people. Source, photographer and licence must be recorded before public release. |
+| Skybox `rural_asphalt_road_4k.jpg` | **To be confirmed** (source and licence not recorded) |
+| Background music `aexbeats-safe_free-afro-beat-485507.mp3` | Added by Amankwah Lois Nana Ekua; original source and licence **To be confirmed** |
+| Homepage renders | Rendered from the team's models (renderer script was not committed) |
+
+Rules for the team:
+
+- Record the source URL, author and licence for every third-party image, model or sound **in the same pull request** that adds it, e.g. in a table here.
+- Do not invent provenance or historical descriptions. Current labels are placeholders and say so in the interface.
+- Record AI assistance as required by the course brief.

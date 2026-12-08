@@ -1,3 +1,13 @@
+> **Status: ARCHIVED (historical log, 14 November – 7 December 2026).**
+> This was the running integration log for the `codex/azania-redesign` branch. It is kept for its team handoffs and test evidence.
+> Several sections are **superseded**. These no longer match the code:
+> - the dark rotating-sculpture homepage opening (`IntroScene.tsx` and `RibbonSculpture.tsx` are no longer used by any page);
+> - the pinned artwork fan and the pinned falling-pass finale (replaced on 8 December 2026, see [design-and-animation.md](../design-and-animation.md));
+> - "no loading percentage is shown" (the welcome screen now shows real loaded/total file counts);
+> - "Start walking requests mouse lock" (the current UI always uses drag-to-look; see [architecture.md](../architecture.md)).
+>
+> For current information, start at the [README](../../README.md).
+
 # AZANIA: first integration pass
 
 Branch: `codex/azania-redesign`. Retains Next.js and imports the team's updated `public/models/gallery.glb` from `origin/development` at `171a19d`. The Sketchfab model is reference material and has not been imported.
@@ -129,7 +139,7 @@ Copied the uploaded 4096 × 2048 panorama from development into public/environme
 
 Validation: next build --webpack and TypeScript pass. Default Turbopack build was blocked by the execution environment refusing its internal port binding; the Webpack build succeeded. Browser entered the complete hosted gallery, used drag-look, and showed the panorama through its skylights with no console errors. The temporary production QA server was stopped after validation. No push or deployment performed.
 
-Lightmaps remain unassigned until a matching UV export and mesh-to-image table arrive. See docs/blender-lightmap-handoff.md for the teammate checklist.
+Lightmaps remain unassigned until a matching UV export and mesh-to-image table arrive. See [blender-lightmap-handoff.md](../blender-lightmap-handoff.md) for the teammate checklist.
 
 
 ## Team artifacts and paintings — 1 December 2026
@@ -139,3 +149,12 @@ Imported 14 standalone artifact GLBs and eight Blender sources from development,
 Painting proportions are preserved and every image opens its corresponding detail panel. Labels follow team filenames; credits and researched descriptions remain pending. No cultural provenance is inferred. Editable artifact positions/heights and painting metadata live in src/data/galleryExhibits.ts; wall mounts are in GalleryExhibits.tsx. Tour map's central stop now targets Gye Nyame; other retained stops target the imported replacements. All geometry is included before collision/tour setup is initialized.
 
 Validation: production Webpack build and TypeScript pass, nine existing navigation tests pass, all 14 GLBs load and normalize in the layout check, and all seven entrance/tour viewing positions are clear with the updated colliders. Browser checked central/western/eastern displays, Gye Nyame contrast, skybox and painting detail selection, with no console errors. Preview server remains on port 3102 for the requested viewing session. Physical-phone performance and a full curatorial review of labels, rights, sizes and layout remain team handoffs. Not pushed or deployed.
+
+
+## Joystick and unpinned hero — 7 December 2026
+
+Replaced the four touch arrow buttons with a circular translucent thumb joystick. Pointer capture supports directional and diagonal movement, with a small dead zone and radius clamp. Release, cancellation, lost capture, focus loss, tab visibility changes and unmount clear movement. Focused arrow-key control remains available. Fine-pointer visitors can enable the joystick from Help; coarse-pointer devices retain automatic availability. Guidance and the temporary movement hint now describe the joystick, and the hint is positioned above it.
+
+The homepage hero is now in normal flow, one viewport on desktop with a 620 px small-screen minimum, rather than the old 280/230 viewport-height pinned sequence. Copy fades in once, the ribbon makes a brief entrance turn and a small scroll-linked turn, and the page immediately continues to the collection. Removed the delayed bright-room loading/fade from the hero; the existing actual gallery room preview remains further down the page. Rendering stays demand-driven and pauses off-screen/in hidden tabs; reduced-motion disables entrance and turn movement. The image fallback is darkened to preserve copy contrast.
+
+Validation: production Webpack build and TypeScript pass; all nine existing navigation tests pass. Browser verified that the desktop hero moves to top -900 and the collection to top 0 after a 900 px scroll, mobile hero is relative-positioned with no horizontal overflow, joystick hold and diagonal drag move the view, and release returns its thumb to centre. Joystick fits 320 × 568, 390 × 844 and 844 × 390; the hint does not overlap it. No browser errors observed. Physical simultaneous multitouch remains a device check. Existing local edits and prior responsive fixes were preserved. No push/deployment performed. Temporary preview server stopped after QA.

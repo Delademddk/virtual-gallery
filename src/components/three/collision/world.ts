@@ -5,6 +5,34 @@ import { Capsule } from "three/addons/math/Capsule.js";
 export const PLAYER_RADIUS = 0.3;
 export const EYE_HEIGHT = 1.65;
 const BODY_TOP = 1.85;
+const FLOOR_DETAIL_TOP = 0.2;
+
+const FLOOR_NAME = /^Gallery_Floor$/i;
+const ARCHITECTURE_NAME =
+  /^(Wall_|Partition_|Arch_|Main_Door|Rear_Boor|Rear_Door|Window_|Ceiling_|Skylight_|Baseboard_|Upper_Trim_|Track_)/i;
+
+function collisionName(node: THREE.Object3D, root: THREE.Object3D) {
+  let current: THREE.Object3D | null = node;
+  let architectureName: string | undefined;
+  while (current) {
+    if (FLOOR_NAME.test(current.name)) return current.name;
+    if (!architectureName && ARCHITECTURE_NAME.test(current.name))
+      architectureName = current.name;
+    if (current === root) break;
+    current = current.parent;
+  }
+  return architectureName ?? node.name;
+}
+
+function collisionDisabled(node: THREE.Object3D, root: THREE.Object3D) {
+  let current: THREE.Object3D | null = node;
+  while (current) {
+    if (current.userData.noCollision) return true;
+    if (current === root) break;
+    current = current.parent;
+  }
+  return false;
+}
 
 export function buildCollisionWorld(root: THREE.Object3D) {
   root.updateWorldMatrix(true, true);
@@ -14,18 +42,19 @@ export function buildCollisionWorld(root: THREE.Object3D) {
   root.traverseVisible((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     const box = new THREE.Box3().setFromObject(node);
-    if (/^Gallery_Floor$/i.test(node.name)) {
+    const semanticName = collisionName(node, root);
+    if (FLOOR_NAME.test(semanticName)) {
       floor = box;
       return;
     }
     // Ignore overhead detail, floor-level moulding and non-solid annotations.
-    if (box.min.y >= BODY_TOP || box.max.y <= 0.06 || node.userData.noCollision)
-      return;
     if (
-      /^(Wall_|Partition_|Arch_(Main|Front)|Main_Door|Rear_Boor|Rear_Door|Window_)/i.test(
-        node.name,
-      )
-    ) {
+      box.min.y >= BODY_TOP ||
+      box.max.y <= FLOOR_DETAIL_TOP ||
+      collisionDisabled(node, root)
+    )
+      return;
+    if (ARCHITECTURE_NAME.test(semanticName)) {
       const mesh = new THREE.Mesh(node.geometry);
       mesh.matrixAutoUpdate = false;
       mesh.matrix.copy(node.matrixWorld);
@@ -152,10 +181,13 @@ export function buildCollisionWorld(root: THREE.Object3D) {
     );
   }
 
-  function findSpawn(preferred = new THREE.Vector3(0, EYE_HEIGHT, 6)) {
+  function findClearPosition(
+    preferred: THREE.Vector3,
+    maxDistance = 35,
+  ): THREE.Vector3 | null {
     if (isClear(preferred)) return preferred.clone().setY(ground + EYE_HEIGHT);
     // Search nearby space instead of spawning inside a newly moved exhibit.
-    for (let radius = 0.5; radius < 35; radius += 0.5) {
+    for (let radius = 0.5; radius <= maxDistance; radius += 0.5) {
       for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
         const candidate = new THREE.Vector3(
           preferred.x + Math.cos(angle) * radius,
@@ -165,7 +197,20 @@ export function buildCollisionWorld(root: THREE.Object3D) {
         if (isClear(candidate)) return candidate;
       }
     }
+    return null;
+  }
+
+  function findSpawn(preferred = new THREE.Vector3(0, EYE_HEIGHT, 6)) {
+    const position = findClearPosition(preferred);
+    if (position) return position;
     throw new Error("No clear gallery starting position found");
   }
-  return { move, findSpawn, isClear, bounds, obstacleCount: obstacles.length };
+  return {
+    move,
+    findClearPosition,
+    findSpawn,
+    isClear,
+    bounds,
+    obstacleCount: obstacles.length,
+  };
 }

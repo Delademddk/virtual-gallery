@@ -10,18 +10,46 @@ import {
   type TourStop,
   type TravelRequest,
 } from "./tourStops";
+import {
+  exhibitIdOf,
+  raycastTargets,
+  registerExhibits,
+  rememberViewpoint,
+  setHighlight,
+} from "../exhibitRegistry";
+
+/** Exhibits further away than this are not hovered or selected. */
+const EXHIBIT_REACH = 8;
+/** A press that moves further than this (px) is a drag to look, not a click. */
+const CLICK_SLOP = 6;
 
 export type NavigationInput = {
   move: { x: number; y: number };
   look: { x: number; y: number };
 };
+
+const FINE_POINTER_QUERY = "(pointer: fine)";
+const TOUCH_CONTROLS_QUERY = "(hover: none) and (pointer: coarse)";
+
+function prefersPointerLock() {
+  return (
+    matchMedia(FINE_POINTER_QUERY).matches &&
+    !matchMedia(TOUCH_CONTROLS_QUERY).matches
+  );
+}
+
 export function FirstPerson({
   world,
   input,
   walking,
+  dragLookOnly = false,
   onPause,
+  onPointerLockChange,
+  onPointerLockError,
   onReady,
   onSelect,
+  onHover,
+  onExhibits,
   resetKey,
   travel,
   touring = false,
@@ -33,9 +61,14 @@ export function FirstPerson({
   world: RefObject<THREE.Group | null>;
   input: RefObject<NavigationInput>;
   walking: boolean;
+  dragLookOnly?: boolean;
   onPause: () => void;
+  onPointerLockChange?: (locked: boolean) => void;
+  onPointerLockError?: () => void;
   onReady?: () => void;
-  onSelect?: (index: number) => void;
+  onSelect?: (exhibitId: string) => void;
+  onHover?: (exhibitId: string | null) => void;
+  onExhibits?: (exhibitIds: string[]) => void;
   resetKey: number;
   travel?: TravelRequest | null;
   touring?: boolean;
@@ -65,24 +98,46 @@ export function FirstPerson({
   const wasLocked = useRef(false);
   const direction = useRef(new THREE.Vector3());
   const raycaster = useRef(new THREE.Raycaster());
+  const pointer = useRef<{ x: number; y: number; time: number } | null>(null);
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  const hovered = useRef<string | null>(null);
+  const hoverElapsed = useRef(0);
+  const ndc = useRef(new THREE.Vector2());
+
+  /** The exhibit under a screen point (normalised device coordinates), if any. */
+  function pickExhibit(point: THREE.Vector2) {
+    raycaster.current.setFromCamera(point, camera);
+    raycaster.current.far = EXHIBIT_REACH;
+    const hit = raycaster.current.intersectObjects(raycastTargets(), false)[0];
+    // A wall in front of an exhibit hides it: walls are not exhibits.
+    return hit ? exhibitIdOf(hit.object) : null;
+  }
+  function setHovered(id: string | null) {
+    if (id === hovered.current) return;
+    hovered.current = id;
+    setHighlight(id);
+    onHover?.(id);
+  }
 
   useEffect(() => {
     if (!world.current) return;
     collision.current = buildCollisionWorld(world.current);
+    const startPosition = collision.current.findSpawn();
     planner.current = createRoutePlanner(collision.current);
     catalog.current = resolveTourStops(world.current, collision.current);
+    onExhibits?.(registerExhibits(world.current));
     try {
       catalog.current = captureStopThumbnails(gl, scene, catalog.current);
     } catch {
       /* Navigation still works when a device cannot capture thumbnails. */
     }
     onCatalog?.(catalog.current);
-    camera.position.copy(collision.current.findSpawn());
+    camera.position.copy(startPosition);
     orientation.current = { yaw: 0, pitch: 0 };
     camera.rotation.set(0, 0, 0, "YXZ");
     onPosition?.(camera.position.toArray() as [number, number, number]);
     onReady?.();
-  }, [camera, world, gl, scene, onCatalog, onPosition, onReady]);
+  }, [camera, world, gl, scene, onCatalog, onPosition, onReady, onExhibits]);
 
   useEffect(() => {
     if (!collision.current) return;
@@ -145,8 +200,9 @@ export function FirstPerson({
     }
     canvas.setAttribute(
       "aria-label",
-      "First-person gallery. Use WASD or arrow keys to walk. Drag to look, or use mouse lock. Escape pauses.",
+      "First-person gallery. Use WASD or arrow keys to walk and move the mouse to look. Escape pauses.",
     );
+    let pauseRequested = false;
     function clear() {
       keys.current.clear();
       drag.current = null;
@@ -154,8 +210,13 @@ export function FirstPerson({
       input.current.look.x = input.current.look.y = 0;
     }
     function pause() {
+      if (pauseRequested) return;
+      pauseRequested = true;
       clear();
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      if (document.pointerLockElement === canvas) {
+        wasLocked.current = false;
+        document.exitPointerLock();
+      }
       onPause();
     }
     function keydown(e: KeyboardEvent) {
@@ -166,10 +227,21 @@ export function FirstPerson({
       )
         return;
       if (e.code === "Escape") {
-        pause();
+        // Browsers consume Escape to release pointer lock. The resulting
+        // pointerlockchange is the authoritative pause signal.
+        if (document.pointerLockElement !== canvas) pause();
         return;
       }
       if (!walking) return;
+      if (
+        (e.code === "Enter" || e.code === "NumpadEnter") &&
+        hovered.current &&
+        (e.target === canvas || e.target === document.body)
+      ) {
+        e.preventDefault();
+        onSelect?.(hovered.current);
+        return;
+      }
       if (
         [
           "KeyW",
@@ -185,60 +257,96 @@ export function FirstPerson({
         e.preventDefault();
         keys.current.add(e.code);
       }
-      if (e.code === "Escape") pause();
     }
     function keyup(e: KeyboardEvent) {
       keys.current.delete(e.code);
     }
     function lockChange() {
       const locked = document.pointerLockElement === canvas;
-      if (wasLocked.current && !locked) {
+      onPointerLockChange?.(locked);
+      if (wasLocked.current && !locked && !pauseRequested) {
+        pauseRequested = true;
         clear();
         onPause();
       }
       wasLocked.current = locked;
     }
+    function lockError() {
+      clear();
+      wasLocked.current = false;
+      onPointerLockError?.();
+    }
     function visibility() {
       if (document.hidden) pause();
     }
-    function down(e: PointerEvent) {
-      if (!walking || document.pointerLockElement === canvas || e.button !== 0)
-        return;
+    function beginDragLook(e: PointerEvent) {
       drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
     }
-    function look(e: PointerEvent) {
-      if (!walking) return;
-      if (document.pointerLockElement === canvas) {
-        input.current.look.x += e.movementX;
-        input.current.look.y += e.movementY;
-      } else if (drag.current?.id === e.pointerId) {
-        input.current.look.x += e.clientX - drag.current.x;
-        input.current.look.y += e.clientY - drag.current.y;
-        drag.current.x = e.clientX;
-        drag.current.y = e.clientY;
+    function down(e: PointerEvent) {
+      pressedAt.current = { x: e.clientX, y: e.clientY };
+      if (!walking || document.pointerLockElement === canvas || e.button !== 0)
+        return;
+      if (
+        !dragLookOnly &&
+        e.pointerType === "mouse" &&
+        prefersPointerLock() &&
+        canvas.requestPointerLock
+      ) {
+        void canvas.requestPointerLock().catch(() => {
+          onPointerLockError?.();
+          beginDragLook(e);
+        });
+        return;
       }
+      beginDragLook(e);
+    }
+    function mouseLook(e: MouseEvent) {
+      if (!walking || document.pointerLockElement !== canvas) return;
+      input.current.look.x += e.movementX;
+      input.current.look.y += e.movementY;
+    }
+    function trackPointer(e: PointerEvent) {
+      if (e.pointerType === "mouse")
+        pointer.current = { x: e.clientX, y: e.clientY, time: performance.now() };
+    }
+    function leave() {
+      pointer.current = null;
+    }
+    function dragLook(e: PointerEvent) {
+      if (!walking || document.pointerLockElement === canvas) return;
+      if (drag.current?.id !== e.pointerId) return;
+      input.current.look.x += e.clientX - drag.current.x;
+      input.current.look.y += e.clientY - drag.current.y;
+      drag.current.x = e.clientX;
+      drag.current.y = e.clientY;
     }
     function up(e: PointerEvent) {
       if (drag.current?.id === e.pointerId) drag.current = null;
     }
-    function interact() {
-      if (!walking || document.pointerLockElement !== canvas || !world.current)
-        return;
-      raycaster.current.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const hit = raycaster.current.intersectObject(world.current, true)[0];
-      if (!hit || hit.distance > 4) return;
-      let node: THREE.Object3D | null = hit.object;
-      while (node) {
-        if (typeof node.userData.studyIndex === "number") {
-          onSelect?.(node.userData.studyIndex);
-          break;
-        }
-        node = node.parent;
+    function interact(e: MouseEvent) {
+      if (!walking || !onSelect) return;
+      const point = new THREE.Vector2(0, 0);
+      if (document.pointerLockElement !== canvas) {
+        // Ignore the click that ends a drag to look around.
+        const start = pressedAt.current;
+        if (
+          !start ||
+          Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_SLOP
+        )
+          return;
+        const box = canvas.getBoundingClientRect();
+        point.set(
+          ((e.clientX - box.left) / box.width) * 2 - 1,
+          -((e.clientY - box.top) / box.height) * 2 + 1,
+        );
       }
+      const id = pickExhibit(point);
+      if (id) onSelect(id);
     }
     if (!walking) {
       clear();
+      setHovered(null);
       // Switching to a map or tour deliberately releases the pointer; it must
       // not be mistaken for a visitor pressing Escape to pause the new mode.
       wasLocked.current = false;
@@ -249,11 +357,15 @@ export function FirstPerson({
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", visibility);
     document.addEventListener("pointerlockchange", lockChange);
+    document.addEventListener("pointerlockerror", lockError);
     canvas.addEventListener("pointerdown", down);
-    canvas.addEventListener("pointermove", look);
+    canvas.addEventListener("pointermove", dragLook);
+    canvas.addEventListener("pointermove", trackPointer);
+    canvas.addEventListener("pointerleave", leave);
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
     canvas.addEventListener("click", interact);
+    document.addEventListener("mousemove", mouseLook);
     return () => {
       clear();
       window.removeEventListener("keydown", keydown);
@@ -261,16 +373,34 @@ export function FirstPerson({
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", visibility);
       document.removeEventListener("pointerlockchange", lockChange);
+      document.removeEventListener("pointerlockerror", lockError);
       canvas.removeEventListener("pointerdown", down);
-      canvas.removeEventListener("pointermove", look);
+      canvas.removeEventListener("pointermove", dragLook);
+      canvas.removeEventListener("pointermove", trackPointer);
+      canvas.removeEventListener("pointerleave", leave);
       canvas.removeEventListener("pointerup", up);
       canvas.removeEventListener("pointercancel", up);
       canvas.removeEventListener("click", interact);
+      document.removeEventListener("mousemove", mouseLook);
     };
-  }, [camera, gl, walking, touring, input, onPause, onSelect]);
+    // pickExhibit and setHovered only read refs and the stable camera.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    camera,
+    gl,
+    walking,
+    touring,
+    dragLookOnly,
+    input,
+    onPause,
+    onPointerLockChange,
+    onPointerLockError,
+    onSelect,
+  ]);
 
   useEffect(
     () => () => {
+      setHighlight(null);
       if (document.pointerLockElement === gl.domElement)
         document.exitPointerLock();
     },
@@ -279,6 +409,26 @@ export function FirstPerson({
 
   useFrame((_, delta) => {
     if (!collision.current) return;
+    // Hover: the mouse position while it is over the canvas, otherwise the
+    // centre of the view (keyboard walking, touch and mouse lock).
+    hoverElapsed.current += delta;
+    if (walking && hoverElapsed.current > 0.1) {
+      hoverElapsed.current = 0;
+      rememberViewpoint(camera.position);
+      const recent =
+        pointer.current &&
+        !drag.current &&
+        document.pointerLockElement !== gl.domElement &&
+        performance.now() - pointer.current.time < 4000;
+      if (recent && pointer.current) {
+        const box = gl.domElement.getBoundingClientRect();
+        ndc.current.set(
+          ((pointer.current.x - box.left) / box.width) * 2 - 1,
+          -((pointer.current.y - box.top) / box.height) * 2 + 1,
+        );
+      } else ndc.current.set(0, 0);
+      setHovered(pickExhibit(ndc.current));
+    }
     reportElapsed.current += delta;
     if (
       reportElapsed.current > 0.25 &&

@@ -1,7 +1,14 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -12,21 +19,112 @@ import {
   Pause,
   ChevronLeft,
   ChevronRight,
+  Images,
 } from "lucide-react";
+import { useProgress } from "@react-three/drei";
 import GalleryMap from "./GalleryMap";
 import type { TourStop, TravelRequest } from "../three/controls/tourStops";
 import TouchMovement from "./TouchMovement";
 import type { NavigationInput } from "../three/controls/FirstPerson";
-import { paintings } from "@/src/data/galleryExhibits";
+import { findExhibit } from "@/src/data/exhibits";
+import ExhibitView from "./ExhibitView";
+import { LOCAL_ASSETS } from "@/lib/assets";
 const Scene = dynamic(() => import("@/src/components/three/GalleryScene"), {
   ssr: false,
 });
+
+const TOUCH_CONTROLS_QUERY = "(hover: none) and (pointer: coarse)";
+const FINE_POINTER_QUERY = "(pointer: fine)";
+
+function GallerySidePanel({
+  closeLabel,
+  onClose,
+  children,
+  footer,
+}: {
+  closeLabel: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer: ReactNode;
+}) {
+  return (
+    <aside className="gallery-panel">
+      <button
+        className="dialog-close"
+        aria-label={closeLabel}
+        onClick={onClose}
+      >
+        <X size={22} />
+      </button>
+      <div className="gallery-panel__body">{children}</div>
+      <div className="gallery-panel__footer">{footer}</div>
+    </aside>
+  );
+}
+
+/** Real loader counts from three's default loading manager. */
+function LoadingProgress() {
+  const loaded = useProgress((state) => state.loaded);
+  const total = useProgress((state) => state.total);
+  const fraction = total ? Math.min(1, loaded / total) : 0;
+  const preparing = total > 0 && loaded >= total;
+  return (
+    <>
+      <span
+        className="gallery-progress"
+        role="progressbar"
+        aria-label="Gallery loading progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(fraction * 100)}
+        style={{ "--progress": fraction } as CSSProperties}
+      >
+        <span />
+      </span>
+      <span>
+        {preparing
+          ? "Files loaded. Preparing the room…"
+          : "Bringing the space into view."}{" "}
+        <span className="gallery-progress-label" aria-hidden="true">
+          {total ? `${loaded} / ${total} files` : ""}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function supportsPointerLook() {
+  const canvas = document.querySelector<HTMLCanvasElement>(
+    ".gallery-canvas canvas",
+  );
+  return Boolean(
+    canvas?.requestPointerLock &&
+      matchMedia(FINE_POINTER_QUERY).matches &&
+      !matchMedia(TOUCH_CONTROLS_QUERY).matches,
+  );
+}
+
+function requestPointerLook(onFailure: () => void) {
+  const canvas = document.querySelector<HTMLCanvasElement>(
+    ".gallery-canvas canvas",
+  );
+  if (!supportsPointerLook() || !canvas?.requestPointerLock) return false;
+  try {
+    const request = canvas.requestPointerLock();
+    void request.catch(onFailure);
+    return true;
+  } catch {
+    onFailure();
+    return false;
+  }
+}
 
 export default function GalleryPreview() {
   const input = useRef<NavigationInput>({
     move: { x: 0, y: 0 },
     look: { x: 0, y: 0 },
   });
+  const galleryMusic = useRef<HTMLAudioElement | null>(null);
   const [entered, setEntered] = useState(false);
   const resumeButton = useRef<HTMLButtonElement>(null);
   const [walking, setWalking] = useState(false);
@@ -60,7 +158,9 @@ export default function GalleryPreview() {
       if (kind === "jump") {
         setWalking(true);
         setHintVisible(true);
-        setMouseNotice("You’re at the viewing position. Drag to look around.");
+        setMouseNotice(
+          "You’re at the viewing position. Click the scene to capture the mouse.",
+        );
       }
     },
     [],
@@ -74,51 +174,94 @@ export default function GalleryPreview() {
   const pause = useCallback(() => {
     setWalking(false);
     setTourPlaying(false);
+    galleryMusic.current?.pause();
   }, []);
-  const start = (captureMouse = true) => {
-    setEntered(true);
-    setMapOpen(false);
-    setTourIndex(null);
-    setTourPlaying(false);
-    setTravel(null);
-    setTourComplete(false);
-    setTourNotice("");
-    setWalking(true);
+  const playGalleryMusic = useCallback(() => {
+    const music = galleryMusic.current;
+    if (!music || !music.paused) return;
+    void music.play().catch(() => {
+      /* Browsers block autoplay until the visitor interacts with the gallery. */
+    });
+  }, []);
+  const [dragLookOnly, setDragLookOnly] = useState(true);
+  const pointerLockFailed = useCallback(() => {
     setHintVisible(true);
-    setMouseNotice("");
-    const canvas = document.querySelector<HTMLCanvasElement>(
-      ".gallery-canvas canvas",
+    setMouseNotice(
+      "Mouse capture was blocked. Click the scene to activate it, or drag to look.",
     );
-    if (
-      captureMouse &&
-      matchMedia("(pointer: fine)").matches &&
-      canvas?.requestPointerLock
-    ) {
-      try {
-        const request = canvas.requestPointerLock();
-        request?.catch(() =>
-          setMouseNotice(
-            "Mouse lock is unavailable. Hold and drag the scene to look around.",
-          ),
-        );
-      } catch {
-        setMouseNotice("Hold and drag the scene to look around.");
-      }
-    }
-  };
+  }, []);
+  const pointerLockChanged = useCallback((locked: boolean) => {
+    if (locked) setMouseNotice("");
+  }, []);
+  const acquireMouseLook = useCallback((captureMouse: boolean) => {
+    if (!captureMouse || !supportsPointerLook()) return;
+    requestPointerLook(pointerLockFailed);
+  }, [pointerLockFailed]);
+  const beginWalk = useCallback(
+    (captureMouse = true) => {
+      setDragLookOnly(!captureMouse);
+      setEntered(true);
+      setMapOpen(false);
+      setTourIndex(null);
+      setTourPlaying(false);
+      setTravel(null);
+      setTourComplete(false);
+      setTourNotice("");
+      setWalking(true);
+      setHintVisible(true);
+      setMouseNotice("");
+      playGalleryMusic();
+      acquireMouseLook(captureMouse);
+    },
+    [acquireMouseLook, playGalleryMusic],
+  );
+  const resumeWalk = useCallback(
+    (captureMouse = true) => {
+      setDragLookOnly(!captureMouse);
+      setWalking(true);
+      setHintVisible(true);
+      setMouseNotice("");
+      playGalleryMusic();
+      acquireMouseLook(captureMouse);
+    },
+    [acquireMouseLook, playGalleryMusic],
+  );
+  const [touchControls, setTouchControls] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [help, setHelp] = useState(false);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [exhibitIds, setExhibitIds] = useState<string[]>([]);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const onReady = useCallback(() => setReady(true), []);
   const onFailure = useCallback(() => setFailed(true), []);
-  const onSelect = useCallback((index: number) => {
+  // Opening an exhibit pauses walking (which releases mouse lock) and the
+  // tour. The camera is not moved, so closing returns to the same view.
+  const onSelect = useCallback((id: string) => {
+    const active = document.activeElement;
+    opener.current =
+      active instanceof HTMLElement && active.tagName !== "CANVAS" ? active : null;
     setWalking(false);
     setTourPlaying(false);
     setMapOpen(false);
-    setSelected(index);
     setHelp(false);
+    setHovered(null);
+    setSelected(id);
   }, []);
+  const onHover = useCallback((id: string | null) => setHovered(id), []);
+  const onExhibits = useCallback((ids: string[]) => setExhibitIds(ids), []);
+  const closeExhibit = useCallback(() => {
+    const returnTo = opener.current;
+    setSelected(null);
+    if (tourIndex === null) {
+      // Back to walking in drag-look mode: the mouse is never recaptured.
+      resumeWalk(false);
+      setMouseNotice("Back in the gallery. Drag to look; walk with WASD or the joystick.");
+    }
+    if (returnTo?.isConnected)
+      requestAnimationFrame(() => returnTo.focus({ preventScroll: true }));
+  }, [tourIndex, resumeWalk]);
   const goToStop = useCallback(
     (index: number, kind: TravelRequest["kind"]) => {
       const stop = stops[index];
@@ -130,6 +273,7 @@ export default function GalleryPreview() {
       setSelected(null);
       setTourNotice("");
       setTourComplete(false);
+      playGalleryMusic();
       const request = { serial: ++serial.current, stopId: stop.id, kind };
       setTravel(request);
       if (kind === "tour") {
@@ -142,7 +286,7 @@ export default function GalleryPreview() {
         setJumpKey(request.serial);
       }
     },
-    [stops],
+    [stops, playGalleryMusic],
   );
   const beginTour = () => goToStop(0, "tour");
   const openMap = () => {
@@ -153,11 +297,8 @@ export default function GalleryPreview() {
   };
   const closeMap = useCallback(() => {
     setMapOpen(false);
-    if (tourIndex === null) {
-      setWalking(true);
-      setHintVisible(true);
-    }
-  }, [tourIndex]);
+    if (tourIndex === null) resumeWalk();
+  }, [tourIndex, resumeWalk]);
   useEffect(() => {
     if (
       !tourPlaying ||
@@ -203,8 +344,26 @@ export default function GalleryPreview() {
     )
       resumeButton.current?.focus();
   }, [entered, walking, help, mapOpen, tourIndex, selected, travel]);
+  useEffect(() => {
+    const media = matchMedia(TOUCH_CONTROLS_QUERY);
+    const sync = () => setTouchControls(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  const overlayOpen = help || selected !== null || mapOpen;
   return (
-    <main className={`gallery-page${entered ? " gallery-page--entered" : ""}`}>
+    <main
+      className={`gallery-page${entered ? " gallery-page--entered" : ""}${
+        overlayOpen ? " gallery-page--overlay" : ""
+      }`}
+    >
+      <audio
+        ref={galleryMusic}
+        src={LOCAL_ASSETS.galleryMusic}
+        loop
+        preload="auto"
+      />
       <section
         className={`gallery-welcome${entered ? " gallery-welcome--entered" : ""}`}
         aria-label="Welcome to AZANIA"
@@ -229,7 +388,7 @@ export default function GalleryPreview() {
           <button
             className="gallery-enter-button"
             disabled={!ready || failed}
-            onClick={() => start()}
+            onClick={() => beginWalk()}
           >
             {ready && !failed
               ? "Enter gallery"
@@ -247,10 +406,7 @@ export default function GalleryPreview() {
             ) : ready ? (
               <span>Your visit is ready.</span>
             ) : (
-              <>
-                <span className="gallery-loading-line" aria-hidden="true" />
-                <span>Bringing the space into view.</span>
-              </>
+              <LoadingProgress />
             )}
           </div>
         </div>
@@ -263,8 +419,11 @@ export default function GalleryPreview() {
         <Scene
           interactive
           walking={walking}
+          dragLookOnly={dragLookOnly}
           input={input}
           onPause={pause}
+          onPointerLockChange={pointerLockChanged}
+          onPointerLockError={pointerLockFailed}
           resetKey={resetKey}
           active={
             !help &&
@@ -280,6 +439,8 @@ export default function GalleryPreview() {
           onPosition={onPosition}
           onReady={onReady}
           onSelect={onSelect}
+          onHover={onHover}
+          onExhibits={onExhibits}
           onFailure={onFailure}
         />
       </div>
@@ -304,6 +465,17 @@ export default function GalleryPreview() {
           >
             <Play size={17} />
             <span className="gallery-nav-text">Tour</span>
+          </button>
+          <button
+            onClick={() => {
+              const first = hovered ?? exhibitIds[0];
+              if (first) onSelect(first);
+            }}
+            disabled={!exhibitIds.length}
+            aria-label="Browse exhibits"
+          >
+            <Images size={17} />
+            <span className="gallery-nav-text">Exhibits</span>
           </button>
           <button
             aria-label="Help"
@@ -344,17 +516,28 @@ export default function GalleryPreview() {
               +
             </span>
             {hintVisible && (
-              <div className="gallery-walk-hint">
+              <div
+                className={`gallery-walk-hint ${touchControls ? "gallery-walk-hint--joystick" : ""}`}
+              >
                 <span className="desktop-walk-hint">
-                  WASD / arrow keys to walk · Mouse to look · Esc to pause
+                  WASD / arrow keys to walk · Move mouse to look · Esc to pause
                 </span>
                 <span className="mobile-walk-hint">
-                  Hold a direction to walk · Drag the scene to look
+                  Drag the joystick to walk · Drag the scene to look
                 </span>
                 {mouseNotice && <span role="status">{mouseNotice}</span>}
               </div>
             )}
-            <TouchMovement input={input} />
+            {hovered && findExhibit(hovered) && (
+              <div className="exhibit-hover-hint" role="status">
+                <strong>{findExhibit(hovered)?.title}</strong>
+                <span>
+                  Discover its story ·{" "}
+                  {touchControls ? "tap it" : "click or press Enter"}
+                </span>
+              </div>
+            )}
+            {touchControls ? <TouchMovement input={input} /> : null}
           </>
         ) : (
           <section className="gallery-pause" aria-label="Gallery paused">
@@ -374,15 +557,9 @@ export default function GalleryPreview() {
               <button
                 ref={resumeButton}
                 className="gallery-enter-button"
-                onClick={() => start()}
+                onClick={() => resumeWalk()}
               >
                 Continue exploring
-              </button>
-              <button
-                className="gallery-pause-link"
-                onClick={() => start(false)}
-              >
-                Continue with drag look
               </button>
               <div className="gallery-pause-secondary">
                 <button onClick={() => setHelp(true)}>Controls</button>
@@ -392,9 +569,9 @@ export default function GalleryPreview() {
                   onClick={() => {
                     setResetKey((key) => key + 1);
                     setCurrentStop("entrance");
-                    start(false);
+                    beginWalk();
                     setMouseNotice(
-                      "Returned to the entrance. Drag the scene to look around.",
+                      "Returned to the entrance. Move the mouse to look around.",
                     );
                   }}
                 >
@@ -471,7 +648,12 @@ export default function GalleryPreview() {
             </button>
             <button
               className="gallery-tour-manual"
-              onClick={() => start(false)}
+              onClick={() => {
+                setTourIndex(null);
+                setTourPlaying(false);
+                setTourMoving(false);
+                resumeWalk();
+              }}
             >
               Walk yourself
             </button>
@@ -484,53 +666,56 @@ export default function GalleryPreview() {
         </div>
       )}
       {help && (
-        <aside className="gallery-panel">
-          <button
-            className="dialog-close"
-            aria-label="Close help"
-            onClick={() => setHelp(false)}
-          >
-            <X size={22} />
-          </button>
+        <GallerySidePanel
+          closeLabel="Close help"
+          onClose={() => {
+            setHelp(false);
+            resumeWalk();
+          }}
+          footer={
+            <button
+              className="pill-button gallery-panel__cta"
+              onClick={() => {
+                setHelp(false);
+                resumeWalk();
+              }}
+            >
+              Back to the room <ArrowUpRight size={18} />
+            </button>
+          }
+        >
           <span className="eyebrow">YOUR FIRST LOOK</span>
           <h1>A space to explore.</h1>
           <p>
-            Select Enter gallery, then use W/A/S/D or arrow keys to move. Move
-            the mouse to look around. If mouse lock is unavailable, hold and
-            drag the scene instead. Escape pauses and releases the mouse.
+            Select Enter gallery, then use W/A/S/D or arrow keys to move and
+            move the mouse to look around. Press Escape to release the cursor
+            for Map, Tour and Help and pause your walk.
           </p>
           <p>
-            On a touch screen, hold the directional controls to walk and drag
-            the scene with another finger to look. Walls and exhibits block your
-            path. Select a prototype frame to read about it; while mouse-locked,
-            aim the crosshair at a nearby frame and click. Audio guides are
-            still planned.
+            On a touch screen, drag the joystick to walk and drag the scene with
+            another finger to look. Walls and exhibits block your path. Click or
+            tap a painting or object, or press Enter when its name appears, to
+            discover its story. Exhibits in the header lists them all.
           </p>
-          <button className="pill-button" onClick={() => setHelp(false)}>
-            Back to the room <ArrowUpRight size={18} />
+          <button
+            className="underlined-link"
+            aria-pressed={touchControls}
+            onClick={() => setTouchControls((value) => !value)}
+          >
+            {touchControls
+              ? "Hide on-screen joystick"
+              : "Show on-screen joystick"}
           </button>
-        </aside>
+        </GallerySidePanel>
       )}
       {selected !== null && (
-        <aside className="gallery-panel">
-          <button
-            className="dialog-close"
-            aria-label="Close exhibit information"
-            onClick={() => setSelected(null)}
-          >
-            <X size={22} />
-          </button>
-          <img src={paintings[selected].image} alt={paintings[selected].title} />
-          <span className="eyebrow">TEAM COLLECTION / PREVIEW</span>
-          <h1>{paintings[selected].title}</h1>
-          <p>{paintings[selected].description}</p>
-          <span className="credit">
-            Project team upload / attribution pending
-          </span>
-          <button className="pill-button" onClick={() => setSelected(null)}>
-            Back to the room <ArrowUpRight size={18} />
-          </button>
-        </aside>
+        <ExhibitView
+          ids={exhibitIds}
+          currentId={selected}
+          onChange={setSelected}
+          onClose={closeExhibit}
+          music={galleryMusic}
+        />
       )}
       <span className="gallery-build-note" hidden={!entered}>
         AZANIA / EXHIBITION IN DEVELOPMENT
