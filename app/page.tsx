@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Intro from "@/src/components/layout/Intro";
+import Entrance from "@/src/components/layout/Entrance";
 import StudyCollection from "@/src/components/gallery/StudyCollection";
 import MotionRibbon from "@/src/components/layout/MotionRibbon";
 import {
@@ -11,10 +12,17 @@ import AdmissionFinale from "@/src/components/layout/AdmissionFinale";
 import CollectionThemes from "@/src/components/layout/CollectionThemes";
 import CloserLook from "@/src/components/layout/CloserLook";
 import VisitGuide from "@/src/components/layout/VisitGuide";
+import MotionSection, {
+  RevealLines,
+} from "@/src/components/layout/MotionSection";
+import SiteFooter from "@/src/components/layout/SiteFooter";
+import PatternBand from "@/src/components/layout/PatternBand";
+import { type CSSProperties } from "react";
 
 export default function Home() {
   return (
     <>
+      <Entrance />
       <a className="skip-link" href="#collection">
         Skip introduction
       </a>
@@ -34,45 +42,68 @@ export default function Home() {
           </Link>
         </nav>
       </header>
-      <main>
+      <main id="homepage-main" tabIndex={-1}>
         <Intro />
-        <section id="collection" className="collection section-wrap">
-          <div className="section-label">
+        <MotionSection id="collection" className="collection section-wrap">
+          <div className="section-label reveal" data-reveal="">
             <span>01 / THE COLLECTION</span>
             <span>AN EXHIBITION IN THE MAKING</span>
           </div>
           <div className="section-heading">
-            <h2>
+            <RevealLines>
               A different
-              <br />
               <i>way of seeing.</i>
-            </h2>
-            <p>
+            </RevealLines>
+            <p className="reveal reveal-late" data-reveal="">
               A space for Ghanaian art, objects and the stories they carry. Our
               first collection is taking shape.
             </p>
           </div>
           <StudyCollection />
-        </section>
+        </MotionSection>
+        <PatternBand variant="step" />
         <MotionRibbon />
         <CollectionThemes />
+        <PatternBand variant="weft" segments={6} />
         <MotionStory>
-          <div className="section-label">
+          <div className="section-label reveal" data-reveal="">
             <span>03 / THE IDEA</span>
             <span>ROOTED IN CULTURE. OPEN TO EVERYONE.</span>
           </div>
           <div className="story-layout">
-            <span className="story-mark" aria-hidden="true">
-              A.
-            </span>
+            <div className="story-visual" data-reveal="">
+              <span className="story-mark" aria-hidden="true">
+                A.
+              </span>
+              <figure
+                className="story-frame story-frame--back"
+                style={{ "--layer": 0 } as CSSProperties}
+              >
+                <img
+                  src="/images/artifacts/golden-stool.jpg"
+                  alt="Golden stool, rendered from the gallery model"
+                  loading="lazy"
+                />
+              </figure>
+              <figure
+                className="story-frame story-frame--front"
+                style={{ "--layer": 1 } as CSSProperties}
+              >
+                <img
+                  src="/images/artifacts/akuaba.jpg"
+                  alt="Akuaba doll, rendered from the gallery model"
+                  loading="lazy"
+                />
+              </figure>
+            </div>
             <div>
               <ScrollStatement />
-              <p>
+              <p className="reveal reveal-late" data-reveal="">
                 AZANIA is a virtual exhibition exploring Ghanaian art and
                 cultural heritage. We are bringing the experience of a gallery
                 into a space you can visit from anywhere.
               </p>
-              <p>
+              <p className="reveal reveal-late" data-reveal="">
                 Look closer. Take your time. Discover the people, materials and
                 ideas behind the work.
               </p>
@@ -83,19 +114,18 @@ export default function Home() {
           </div>
         </MotionStory>
         <CloserLook />
-        <section id="visit" className="visit section-wrap">
-          <div className="section-label">
+        <MotionSection id="visit" className="visit section-wrap">
+          <div className="section-label reveal" data-reveal="">
             <span>05 / THE SPACE</span>
             <span>FROM A SCREEN TO A SENSE OF PLACE</span>
           </div>
           <div className="visit-grid">
             <div>
-              <h2>
+              <RevealLines>
                 Beyond
-                <br />
                 <i>the frame.</i>
-              </h2>
-              <p>
+              </RevealLines>
+              <p className="reveal reveal-late" data-reveal="">
                 A view inside the gallery you can explore. Discover the team’s
                 Blender-built space, move between its displays and find your own
                 perspective.
@@ -106,7 +136,8 @@ export default function Home() {
             </div>
             <Link
               href="/gallery"
-              className="architecture-preview"
+              className="architecture-preview reveal reveal-image"
+              data-reveal=""
               aria-label="Enter the actual 3D gallery"
             >
               <img
@@ -119,26 +150,11 @@ export default function Home() {
               </span>
             </Link>
           </div>
-        </section>
+        </MotionSection>
         <VisitGuide />
         <AdmissionFinale />
       </main>
-      <footer className="site-footer">
-        <Link href="/" className="small-logo">
-          AZANIA®
-        </Link>
-        <span>Ghanaian art & cultural heritage.</span>
-        <a
-          href="https://github.com/Delademddk/virtual-gallery"
-          target="_blank"
-          rel="noreferrer"
-        >
-          CSSD 315 / Group project <ArrowUpRight size={13} />
-        </a>
-        <a href="#top" aria-label="Back to top">
-          <ArrowDown className="turn-up" size={18} />
-        </a>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

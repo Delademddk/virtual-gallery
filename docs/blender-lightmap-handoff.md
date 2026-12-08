@@ -1,5 +1,7 @@
 # Blender lightmap handoff for AZANIA
 
+> **Status: open handoff (waiting on the modelling team).** Lightmap images are in `public/textures/lightmaps/` but are not connected. Overview: [assets-and-blender.md](assets-and-blender.md#6-baked-lighting-lightmaps).
+
 Send these together from the same saved Blender scene:
 
 1. A newly exported `Virtual_Gallery_Final.glb`, the source `.blend`, and all saved bake images. Keep existing mesh names, origin, scale and display positions so navigation, collision and tour targets stay aligned.

@@ -1,11 +1,15 @@
 "use client";
 import { type CSSProperties, type ReactNode } from "react";
-import { useScrollProgress } from "@/src/hooks/useScrollProgress";
+import { useReveal } from "@/src/hooks/useReveal";
 
 export function MotionStory({ children }: { children: ReactNode }) {
-  const ref = useScrollProgress<HTMLElement>();
+  const ref = useReveal<HTMLElement>();
   return (
-    <section ref={ref} id="about" className="story section-wrap motion-story">
+    <section
+      ref={ref}
+      id="about"
+      className="story section-wrap motion-story flow-section"
+    >
       {children}
     </section>
   );
@@ -16,6 +20,7 @@ export function ScrollStatement() {
     <h2
       className="scroll-statement"
       aria-label="Art has a place. Now, so do you."
+      data-reveal=""
     >
       {words.map((word, i) => (
         <span
