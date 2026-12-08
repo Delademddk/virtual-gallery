@@ -2,13 +2,14 @@
 
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { useScrollProgress } from "@/src/hooks/useScrollProgress";
+import { useReveal } from "@/src/hooks/useReveal";
+import { RevealLines } from "./MotionSection";
 
 const themes = [
   {
     title: "Material & memory",
     question: "What can a surface tell us?",
-    image: "/studies/study-01.svg",
+    image: "/images/artifacts/kora.jpg",
     heading: "Begin with the material.",
     description:
       "A surface invites you to slow down. Look at texture, repetition and the trace of a hand. This curatorial direction asks how objects can hold personal and shared memories.",
@@ -17,7 +18,7 @@ const themes = [
   {
     title: "Form & meaning",
     question: "When does a shape become a story?",
-    image: "/studies/study-03.svg",
+    image: "/images/artifacts/gye-nyame.jpg",
     heading: "Follow the shape of an idea.",
     description:
       "An outline, a repeated mark, a space left open. Look at how forms relate before asking what they mean. The final exhibition will connect those observations to researched context.",
@@ -26,7 +27,7 @@ const themes = [
   {
     title: "New perspectives",
     question: "What changes when we look again?",
-    image: "/studies/study-04.svg",
+    image: "/images/artifacts/golden-stool.jpg",
     heading: "Make room for another reading.",
     description:
       "Move between the familiar and the unexpected. This direction leaves space for contemporary expression, individual voices and different ways of seeing Ghanaian art and cultural heritage.",
@@ -35,7 +36,7 @@ const themes = [
 ];
 
 export default function CollectionThemes() {
-  const ref = useScrollProgress<HTMLElement>();
+  const ref = useReveal<HTMLElement>();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const changeWithKeys = (
@@ -55,21 +56,27 @@ export default function CollectionThemes() {
   };
 
   return (
-    <section ref={ref} id="themes" className="collection-themes section-wrap">
-      <div className="section-label">
+    <section
+      ref={ref}
+      id="themes"
+      className="collection-themes section-wrap flow-section"
+    >
+      <div className="section-label reveal" data-reveal="">
         <span>02 / CURATORIAL DIRECTIONS</span>
         <span>ONE COLLECTION. MORE THAN ONE READING.</span>
       </div>
       <div className="themes-layout">
         <div className="themes-navigation">
-          <span className="eyebrow">FOLLOW YOUR CURIOSITY</span>
-          <h2>
+          <span className="eyebrow reveal" data-reveal="">
+            FOLLOW YOUR CURIOSITY
+          </span>
+          <RevealLines>
             Three ways
-            <br />
             <i>to look.</i>
-          </h2>
+          </RevealLines>
           <div
-            className="theme-tabs"
+            className="theme-tabs reveal reveal-late"
+            data-reveal=""
             role="tablist"
             aria-label="Collection themes"
             aria-orientation="vertical"
@@ -104,15 +111,17 @@ export default function CollectionThemes() {
             are being researched.
           </p>
         </div>
-        <div className="theme-panels">
+        <div className="theme-panels reveal reveal-image" data-reveal="">
           {themes.map((theme, index) => (
             <div
               key={theme.title}
               id={`theme-panel-${index}`}
               role="tabpanel"
               aria-labelledby={`theme-tab-${index}`}
-              hidden={active !== index}
-              tabIndex={0}
+              className={active === index ? "is-active" : undefined}
+              aria-hidden={active !== index}
+              inert={active !== index}
+              tabIndex={active === index ? 0 : -1}
             >
               <div className={`theme-visual theme-visual-${index}`}>
                 <div className="theme-visual-inner">
@@ -133,15 +142,14 @@ export default function CollectionThemes() {
                   <img
                     className="theme-main-image"
                     src={theme.image}
-                    alt={`Original geometric design study illustrating ${theme.title.toLowerCase()}`}
+                    alt={`Gallery artifact preview for ${theme.title.toLowerCase()}`}
                     loading="lazy"
                   />
-                  <span className="theme-scan" aria-hidden="true" />
                   <span className="theme-large-index" aria-hidden="true">
                     0{index + 1}
                   </span>
                   <span className="theme-image-label">
-                    AZANIA / VISUAL STUDY
+                    AZANIA / GALLERY ARTIFACT
                   </span>
                 </div>
               </div>
