@@ -91,21 +91,28 @@ function LoadingProgress() {
   );
 }
 
-function requestPointerLook() {
+function supportsPointerLook() {
   const canvas = document.querySelector<HTMLCanvasElement>(
     ".gallery-canvas canvas",
   );
-  if (
-    !matchMedia(FINE_POINTER_QUERY).matches ||
-    matchMedia(TOUCH_CONTROLS_QUERY).matches ||
-    !canvas?.requestPointerLock
-  )
-    return false;
+  return Boolean(
+    canvas?.requestPointerLock &&
+      matchMedia(FINE_POINTER_QUERY).matches &&
+      !matchMedia(TOUCH_CONTROLS_QUERY).matches,
+  );
+}
+
+function requestPointerLook(onFailure: () => void) {
+  const canvas = document.querySelector<HTMLCanvasElement>(
+    ".gallery-canvas canvas",
+  );
+  if (!supportsPointerLook() || !canvas?.requestPointerLock) return false;
   try {
     const request = canvas.requestPointerLock();
-    request?.catch(() => undefined);
+    void request.catch(onFailure);
     return true;
   } catch {
+    onFailure();
     return false;
   }
 }
@@ -150,7 +157,7 @@ export default function GalleryPreview() {
         setWalking(true);
         setHintVisible(true);
         setMouseNotice(
-          "You’re at the viewing position. Drag the scene to look around.",
+          "You’re at the viewing position. Click the scene to capture the mouse.",
         );
       }
     },
@@ -175,18 +182,21 @@ export default function GalleryPreview() {
     });
   }, []);
   const [dragLookOnly, setDragLookOnly] = useState(true);
-  const acquireMouseLook = useCallback((captureMouse: boolean) => {
-    if (!captureMouse) return;
-    queueMicrotask(() => {
-      if (!requestPointerLook()) {
-        setMouseNotice(
-          "Click the scene once to capture the mouse, or hold and drag to look.",
-        );
-      }
-    });
+  const pointerLockFailed = useCallback(() => {
+    setHintVisible(true);
+    setMouseNotice(
+      "Mouse capture was blocked. Click the scene to activate it, or drag to look.",
+    );
   }, []);
+  const pointerLockChanged = useCallback((locked: boolean) => {
+    if (locked) setMouseNotice("");
+  }, []);
+  const acquireMouseLook = useCallback((captureMouse: boolean) => {
+    if (!captureMouse || !supportsPointerLook()) return;
+    requestPointerLook(pointerLockFailed);
+  }, [pointerLockFailed]);
   const beginWalk = useCallback(
-    (captureMouse = false) => {
+    (captureMouse = true) => {
       setDragLookOnly(!captureMouse);
       setEntered(true);
       setMapOpen(false);
@@ -204,7 +214,7 @@ export default function GalleryPreview() {
     [acquireMouseLook, playGalleryMusic],
   );
   const resumeWalk = useCallback(
-    (captureMouse = false) => {
+    (captureMouse = true) => {
       setDragLookOnly(!captureMouse);
       setWalking(true);
       setHintVisible(true);
@@ -388,6 +398,8 @@ export default function GalleryPreview() {
           dragLookOnly={dragLookOnly}
           input={input}
           onPause={pause}
+          onPointerLockChange={pointerLockChanged}
+          onPointerLockError={pointerLockFailed}
           resetKey={resetKey}
           active={
             !help &&
@@ -471,7 +483,7 @@ export default function GalleryPreview() {
                 className={`gallery-walk-hint ${touchControls ? "gallery-walk-hint--joystick" : ""}`}
               >
                 <span className="desktop-walk-hint">
-                  WASD / arrow keys to walk · Drag to look · Esc to pause
+                  WASD / arrow keys to walk · Move mouse to look · Esc to pause
                 </span>
                 <span className="mobile-walk-hint">
                   Drag the joystick to walk · Drag the scene to look
@@ -511,9 +523,9 @@ export default function GalleryPreview() {
                   onClick={() => {
                     setResetKey((key) => key + 1);
                     setCurrentStop("entrance");
-                    beginWalk(false);
+                    beginWalk();
                     setMouseNotice(
-                      "Returned to the entrance. Hold and drag the scene to look around.",
+                      "Returned to the entrance. Move the mouse to look around.",
                     );
                   }}
                 >
@@ -629,9 +641,9 @@ export default function GalleryPreview() {
           <span className="eyebrow">YOUR FIRST LOOK</span>
           <h1>A space to explore.</h1>
           <p>
-            Select Enter gallery, then use W/A/S/D or arrow keys to move. Hold
-            and drag the scene to look around. Your cursor stays available for
-            Map, Tour and Help. Escape pauses your walk.
+            Select Enter gallery, then use W/A/S/D or arrow keys to move and
+            move the mouse to look around. Press Escape to release the cursor
+            for Map, Tour and Help and pause your walk.
           </p>
           <p>
             On a touch screen, drag the joystick to walk and drag the scene with

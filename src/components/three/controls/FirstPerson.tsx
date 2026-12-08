@@ -32,6 +32,8 @@ export function FirstPerson({
   walking,
   dragLookOnly = false,
   onPause,
+  onPointerLockChange,
+  onPointerLockError,
   onReady,
   onSelect,
   resetKey,
@@ -47,6 +49,8 @@ export function FirstPerson({
   walking: boolean;
   dragLookOnly?: boolean;
   onPause: () => void;
+  onPointerLockChange?: (locked: boolean) => void;
+  onPointerLockError?: () => void;
   onReady?: () => void;
   onSelect?: (index: number) => void;
   resetKey: number;
@@ -158,8 +162,9 @@ export function FirstPerson({
     }
     canvas.setAttribute(
       "aria-label",
-      "First-person gallery. Use WASD or arrow keys to walk. Drag to look, or use mouse lock. Escape pauses.",
+      "First-person gallery. Use WASD or arrow keys to walk and move the mouse to look. Escape pauses.",
     );
+    let pauseRequested = false;
     function clear() {
       keys.current.clear();
       drag.current = null;
@@ -167,8 +172,13 @@ export function FirstPerson({
       input.current.look.x = input.current.look.y = 0;
     }
     function pause() {
+      if (pauseRequested) return;
+      pauseRequested = true;
       clear();
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      if (document.pointerLockElement === canvas) {
+        wasLocked.current = false;
+        document.exitPointerLock();
+      }
       onPause();
     }
     function keydown(e: KeyboardEvent) {
@@ -179,7 +189,9 @@ export function FirstPerson({
       )
         return;
       if (e.code === "Escape") {
-        pause();
+        // Browsers consume Escape to release pointer lock. The resulting
+        // pointerlockchange is the authoritative pause signal.
+        if (document.pointerLockElement !== canvas) pause();
         return;
       }
       if (!walking) return;
@@ -198,18 +210,24 @@ export function FirstPerson({
         e.preventDefault();
         keys.current.add(e.code);
       }
-      if (e.code === "Escape") pause();
     }
     function keyup(e: KeyboardEvent) {
       keys.current.delete(e.code);
     }
     function lockChange() {
       const locked = document.pointerLockElement === canvas;
-      if (wasLocked.current && !locked) {
+      onPointerLockChange?.(locked);
+      if (wasLocked.current && !locked && !pauseRequested) {
+        pauseRequested = true;
         clear();
         onPause();
       }
       wasLocked.current = locked;
+    }
+    function lockError() {
+      clear();
+      wasLocked.current = false;
+      onPointerLockError?.();
     }
     function visibility() {
       if (document.hidden) pause();
@@ -221,8 +239,16 @@ export function FirstPerson({
     function down(e: PointerEvent) {
       if (!walking || document.pointerLockElement === canvas || e.button !== 0)
         return;
-      if (!dragLookOnly && prefersPointerLock() && canvas.requestPointerLock) {
-        void canvas.requestPointerLock().catch(() => beginDragLook(e));
+      if (
+        !dragLookOnly &&
+        e.pointerType === "mouse" &&
+        prefersPointerLock() &&
+        canvas.requestPointerLock
+      ) {
+        void canvas.requestPointerLock().catch(() => {
+          onPointerLockError?.();
+          beginDragLook(e);
+        });
         return;
       }
       beginDragLook(e);
@@ -270,6 +296,7 @@ export function FirstPerson({
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", visibility);
     document.addEventListener("pointerlockchange", lockChange);
+    document.addEventListener("pointerlockerror", lockError);
     canvas.addEventListener("pointerdown", down);
     canvas.addEventListener("pointermove", dragLook);
     canvas.addEventListener("pointerup", up);
@@ -283,6 +310,7 @@ export function FirstPerson({
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", visibility);
       document.removeEventListener("pointerlockchange", lockChange);
+      document.removeEventListener("pointerlockerror", lockError);
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", dragLook);
       canvas.removeEventListener("pointerup", up);
@@ -290,7 +318,18 @@ export function FirstPerson({
       canvas.removeEventListener("click", interact);
       document.removeEventListener("mousemove", mouseLook);
     };
-  }, [camera, gl, walking, touring, dragLookOnly, input, onPause, onSelect]);
+  }, [
+    camera,
+    gl,
+    walking,
+    touring,
+    dragLookOnly,
+    input,
+    onPause,
+    onPointerLockChange,
+    onPointerLockError,
+    onSelect,
+  ]);
 
   useEffect(
     () => () => {

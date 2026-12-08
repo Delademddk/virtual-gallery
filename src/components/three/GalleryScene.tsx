@@ -200,6 +200,8 @@ export default function GalleryScene({
   dragLookOnly = false,
   input,
   onPause,
+  onPointerLockChange,
+  onPointerLockError,
   resetKey = 0,
   travel,
   touring,
@@ -218,6 +220,8 @@ export default function GalleryScene({
   dragLookOnly?: boolean;
   input?: RefObject<NavigationInput>;
   onPause?: () => void;
+  onPointerLockChange?: (locked: boolean) => void;
+  onPointerLockError?: () => void;
   resetKey?: number;
   travel?: TravelRequest | null;
   touring?: boolean;
@@ -270,6 +274,8 @@ export default function GalleryScene({
               walking={walking && active}
               dragLookOnly={dragLookOnly}
               onPause={onPause}
+              onPointerLockChange={onPointerLockChange}
+              onPointerLockError={onPointerLockError}
               onReady={onReady}
               onSelect={onSelect}
               resetKey={resetKey}
