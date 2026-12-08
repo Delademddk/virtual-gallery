@@ -13,7 +13,7 @@ const steps = [
   },
   {
     title: "Find your angle",
-    text: "Use WASD or arrow keys to walk and your mouse to look. On a phone, hold a direction and drag the scene to look around.",
+    text: "Use WASD or arrow keys to walk and your mouse to look. On a phone, drag the joystick and drag the scene to look around.",
     icon: Move,
   },
   {
@@ -31,7 +31,7 @@ const questions = [
   {
     question: "Can I visit on my phone?",
     answer:
-      "Hold the on-screen directional controls to walk and drag the scene with another finger to look. Use Pause to stop. Performance depends on your device and browser.",
+      "Drag the on-screen joystick to walk and drag the scene with another finger to look. Use Pause to stop. Performance depends on your device and browser.",
   },
   {
     question: "Do I need a ticket or an account?",

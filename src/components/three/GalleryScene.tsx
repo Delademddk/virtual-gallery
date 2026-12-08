@@ -197,6 +197,7 @@ export default function GalleryScene({
   onSelect,
   onFailure,
   walking = false,
+  dragLookOnly = false,
   input,
   onPause,
   resetKey = 0,
@@ -214,6 +215,7 @@ export default function GalleryScene({
   onSelect?: (index: number) => void;
   onFailure?: () => void;
   walking?: boolean;
+  dragLookOnly?: boolean;
   input?: RefObject<NavigationInput>;
   onPause?: () => void;
   resetKey?: number;
@@ -266,6 +268,7 @@ export default function GalleryScene({
               world={world}
               input={input}
               walking={walking && active}
+              dragLookOnly={dragLookOnly}
               onPause={onPause}
               onReady={onReady}
               onSelect={onSelect}
