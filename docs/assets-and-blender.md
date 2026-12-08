@@ -53,24 +53,24 @@ The background track `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` is l
 
 ### Add a 3D artifact
 
-1. Export the model as `.glb` (see [section 4](#4-blender-export-rules)) and put it in `public/models/vg_artifacts/`, e.g. `my_object.glb`.
-2. Add an entry to `artifacts` in `src/data/galleryExhibits.ts`:
+Since 8 December 2026 the artifacts are part of the hosted room model (`ASSETS.gallery`), not separate files placed by code.
 
-   ```ts
-   {
-     file: "my_object",        // file name without .glb
-     name: "my_object_display", // unique scene name; tour stops can target it
-     title: "My object",        // display label
-     position: [x, plinthTop, z], // y = plinth height; the plinth is generated
-     height: 1.0,               // target object height in units (width/depth capped at 1.35)
-   },
-   ```
-
-3. Choose a position on the floor (x −18 to 18, z −8 to 8) that leaves room to walk. Plinths are 1.5 × 1.5 units and block movement.
-4. Run the app. Walk around the object to check collision, and confirm the entrance spawn and tour routes still work. Run `node --test tests/`.
-5. If the hosted room model already contains a copy of this object, add its exact Blender object name to the removal list in `GalleryModel` (`src/components/three/GalleryScene.tsx`) so it isn't shown twice.
+1. Model the object in the room in Blender and give it a clear, stable object name, e.g. `my_object`. Re-export and upload the room model (see [section 4](#4-blender-export-rules)).
+2. To make it an exhibit visitors can open, add it to `artifactExhibits` in `src/data/exhibits.ts` with a regular expression matching its object name, e.g. `["my-object", "My object", /^my_object\d*$/]`. Three.js removes dots from names, so `my_object.001` becomes `my_object001`; `\d*` covers those parts.
+3. Optionally add a static render as the fourth value (`/images/...jpg`). It is the fallback when 3D cannot load, and adds a "Photo" toggle.
+4. Run the app and walk around the object. It should block movement, highlight on hover, and open in the exhibit view.
 
 To make the object a tour stop, add an entry to `definitions` in `src/components/three/controls/tourStops.ts` with `node: "<name>"` and a clear viewing `position`.
+
+### Exhibit text, sources and audio guides
+
+Every exhibit visitors can open is listed in `src/data/exhibits.ts`. The exhibit view shows **only fields that exist**; it never fills gaps.
+
+- **Painting text** lives in `public/arts-history/<file>.txt`: the title on the first line, then one paragraph per line. The first paragraph is the introduction, the second the Overview tab, and the rest the History tab. It is loaded when the exhibit is opened.
+- **Artifacts** have no text yet and show "Research in progress".
+- **Cultural origin and date** (`origin`, `period`): add them only when verified. They appear above the tabs.
+- **Credits and sources** (`credits`): replace the "not yet recorded" entries as sources are confirmed.
+- **Audio guide** (`audio`): add `{ src: "/audio/<file>.mp3", transcript: "…", credit: "…" }`. Without it the view shows "Audio guide coming soon". The recording loads only when the visitor presses Play.
 
 ### Add or replace a painting
 

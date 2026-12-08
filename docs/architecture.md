@@ -123,7 +123,7 @@ The real-world size of one unit is **To be confirmed** with the modelling team.
 
 **Automatic pauses:** movement stops when the window loses focus, the tab is hidden, or Help, Map or a painting panel opens.
 
-**Selecting a painting:** click or tap it. The information panel opens and walking pauses. "Back to the room" resumes.
+**Selecting an exhibit:** pointing at a painting or artifact (the mouse, or the centre of the view when walking by keyboard or touch) gives it an ochre highlight and shows its name with "Discover its story". Hovering never opens anything. Clicking or tapping it, pressing **Enter**, or using **Exhibits** in the header opens the exhibit view. A press that drags to look around does not count as a click. See section 8.
 
 ### Collision
 
@@ -169,7 +169,15 @@ Stop titles are **display labels, not researched exhibit names.**
 
 ## 8. Painting information panels
 
-`GallerySidePanel` in `GalleryPreview.tsx` shows the image, title and description from `paintings` in `src/data/galleryExhibits.ts`. Every painting currently has the same placeholder description stating that attribution and rights are pending. Artifacts are **not** clickable yet and have no information panel.
+The **exhibit view** (`src/components/gallery/ExhibitView.tsx`) is a modal `<dialog>`. The exhibit is on the left and its information on the right; on phones it is full screen, with the exhibit stacked above the text.
+
+- **Catalogue:** `src/data/exhibits.ts` lists 15 paintings and 13 artifacts. `src/components/three/exhibitRegistry.ts` finds them in the loaded scene: paintings by `userData.exhibitId`, artifacts by object name. It also handles the hover highlight. Previous and Next only move between exhibits found in the room.
+- **Paintings** are shown uncropped, with **Enlarge and zoom** (buttons, wheel, drag and pinch).
+- **Artifacts** open in `ArtifactViewer.tsx`: rotate, zoom, rotate-left/right buttons and **Reset view**. The viewer shows a copy of the same object already loaded in the room, so nothing is downloaded again. It opens from the angle the visitor was looking from, and renders only when something changes. If 3D fails, it falls back to a photo when one exists.
+- **Text** comes from `public/arts-history/` (see [assets-and-blender.md](assets-and-blender.md#exhibit-text-sources-and-audio-guides)). Tabs appear only when they have content.
+- **Audio** (`AudioGuide.tsx`) plays only when the visitor presses Play. It pauses the gallery music and restores it afterwards, and stops when the view closes or the exhibit changes. No recordings exist yet, so every exhibit shows "Audio guide coming soon".
+- **While the view is open:** walking stops (which releases mouse lock), the guided tour pauses, and the camera is not moved.
+- **Closing** (Escape, ×, or Back to gallery): focus returns to the control that opened the view. Walking resumes in drag-look mode without capturing the mouse. If a tour was running, it stays paused with its controls showing.
 
 ## 9. Audio
 

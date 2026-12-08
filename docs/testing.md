@@ -83,6 +83,16 @@ At each size, check: no sideways scrolling, no text or controls cut off, and no 
 - [ ] The tour visits all 7 stops (fewer in the fallback room), pausing about 6.5 s at each, then shows "Tour complete".
 - [ ] Previous, Next, Pause/Resume and Walk yourself work. Opening the map or Help pauses the tour.
 
+### Gallery: exhibit view
+
+- [ ] Pointing at a painting or object highlights it and shows its name and "Discover its story". Hovering alone opens nothing.
+- [ ] Click, tap, Enter, or the Exhibits button opens the view. A drag to look around does not.
+- [ ] Paintings are uncropped. Enlarge and zoom works with buttons, wheel, drag and pinch. Escape closes the enlarged view first, then the exhibit view.
+- [ ] Artifacts rotate and zoom, and Reset view returns to the opening angle. Rotating does not scroll the page on touch.
+- [ ] Tabs work with the arrow keys. Previous and Next switch exhibits without the layout moving.
+- [ ] Closing returns focus to the opener and resumes walking without capturing the mouse. An interrupted tour stays paused.
+- [ ] "Audio guide coming soon" shows for exhibits without a recording.
+
 ### Reduced motion
 
 In Chrome DevTools, open the Rendering panel and set **Emulate CSS prefers-reduced-motion: reduce**. Then reload.
