@@ -13,7 +13,6 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import RibbonSculpture from "./RibbonSculpture";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
-import { LOCAL_ASSETS } from "@/lib/assets";
 import {
   SceneBoundary,
   SceneContents,
@@ -188,10 +187,7 @@ function Choreography({
       {showRoom && (
         <Suspense fallback={null}>
           <group ref={room} visible={false}>
-            <SceneContents
-              showSculpture={false}
-              modelUrl={LOCAL_ASSETS.gallery}
-            />
+            <SceneContents intro />
           </group>
         </Suspense>
       )}

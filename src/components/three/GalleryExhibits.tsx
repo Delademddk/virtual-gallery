@@ -1,83 +1,7 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { useLoader } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
-import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { artifacts, paintings } from "@/src/data/galleryExhibits";
-
-function Artifact({ exhibit }: { exhibit: (typeof artifacts)[number] }) {
-  const { scene } = useLoader(
-    GLTFLoader,
-    `/models/vg_artifacts/${exhibit.file}.glb`,
-  );
-  const object = useMemo(() => {
-    const clone = scene.clone(true);
-    clone.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(clone);
-    const size = bounds.getSize(new THREE.Vector3());
-    const center = bounds.getCenter(new THREE.Vector3());
-    // Keep broad, low objects within their plinth instead of scaling by height alone.
-    const scale = Math.min(
-      exhibit.height / size.y,
-      1.35 / Math.max(size.x, size.z),
-    );
-    clone.scale.multiplyScalar(scale);
-    clone.position.set(
-      -center.x * scale,
-      -bounds.min.y * scale,
-      -center.z * scale,
-    );
-    clone.traverse((node) => {
-      if (node instanceof THREE.Mesh) {
-        node.castShadow = true;
-        node.receiveShadow = true;
-        if (exhibit.name === "Gye_Nyame") {
-          node.material = new THREE.MeshStandardMaterial({
-            color: node.name === "board" ? "#e2e0d7" : "#292822",
-            roughness: 0.7,
-            side: THREE.DoubleSide,
-            polygonOffset: node.name !== "board",
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1,
-          });
-        }
-      }
-    });
-    return clone;
-  }, [scene, exhibit]);
-  useEffect(
-    () => () => {
-      if (exhibit.name !== "Gye_Nyame") return;
-      object.traverse((node) => {
-        if (node instanceof THREE.Mesh) {
-          const materials = Array.isArray(node.material)
-            ? node.material
-            : [node.material];
-          materials.forEach((material) => material.dispose());
-        }
-      });
-    },
-    [object, exhibit.name],
-  );
-  const [x, y, z] = exhibit.position;
-  const facing = x <= -14 ? Math.PI / 2 : x >= 13 ? -Math.PI / 2 : 0;
-  return (
-    <group
-      name={exhibit.name}
-      position={[x, y, z]}
-      rotation={[0, facing, 0]}
-      userData={{ exhibitTitle: exhibit.title }}
-    >
-      <primitive object={object} dispose={null} />
-      <mesh position={[0, -y / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.5, y, 1.5]} />
-        <meshStandardMaterial color="#e2e0d7" roughness={0.8} />
-      </mesh>
-    </group>
-  );
-}
+import { paintings } from "@/src/data/galleryExhibits";
 
 const mounts: { position: [number, number, number]; rotation: number }[] = [
   ...[-15, -10.5, -5.1, 0.35, 6.05, 11.4].map((x) => ({
@@ -144,9 +68,6 @@ export default function GalleryExhibits({
 }) {
   return (
     <>
-      {artifacts.map((exhibit) => (
-        <Artifact key={exhibit.file} exhibit={exhibit} />
-      ))}
       {paintings.map((painting, index) => (
         <Painting key={painting.id} index={index} onSelect={onSelect} />
       ))}

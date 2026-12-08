@@ -12,45 +12,20 @@ import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { ASSETS, LOCAL_ASSETS } from "@/lib/assets";
+import { ASSETS } from "@/lib/assets";
 import type { TourStop, TravelRequest } from "./controls/tourStops";
-import RibbonSculpture from "./RibbonSculpture";
 import GalleryEnvironment from "./GalleryEnvironment";
 import GalleryExhibits from "./GalleryExhibits";
 import { FirstPerson, type NavigationInput } from "./controls/FirstPerson";
 import { studies } from "@/src/data/studies";
 
-// Development's hosted URL may be unavailable during team uploads. Keep the
-// matching repository export available without changing the shared remote URL.
-class GalleryAssetLoader extends GLTFLoader {
-  override load(
-    ...[url, onLoad, onProgress, onError]: Parameters<GLTFLoader["load"]>
-  ) {
-    super.load(url, onLoad, onProgress, (error) => {
-      if (url !== ASSETS.gallery) {
-        onError?.(error);
-        return;
-      }
-      super.load(LOCAL_ASSETS.gallery, onLoad, onProgress, onError);
-    });
-  }
-}
-
 export const galleryView: [number, number, number] = [2.7, 2.8, 6.6];
 export const galleryTarget: [number, number, number] = [-1.5, 2, -3];
 
-function GalleryModel({ url = ASSETS.gallery }: { url?: string }) {
-  const { scene } = useLoader(GalleryAssetLoader, url);
+function GalleryModel() {
+  const { scene } = useLoader(GLTFLoader, ASSETS.gallery);
   const model = useMemo(() => {
     const clone = scene.clone(true);
-    if (url === ASSETS.gallery) {
-      // Replace authored preview copies with the team's standalone exports.
-      const replaced =
-        /^(akuaba_doll\d*|ancestor_figyre\d*|drum_body\d*|ex1_asantewa_stool|gold_weights|golden_stool|kora|nkisi\d*|Oware_board|staff_base\d*|zulu_pot|Cube(?:00[0-2]|00[4-9]|01[0-9])?)$/;
-      [...clone.children].forEach((node) => {
-        if (replaced.test(node.name)) clone.remove(node);
-      });
-    }
     clone.traverse((node) => {
       if (node instanceof THREE.Light) {
         // Blender's exported candela values overwhelm the existing web daylight.
@@ -75,7 +50,7 @@ function GalleryModel({ url = ASSETS.gallery }: { url?: string }) {
       node.receiveShadow = true;
     });
     return clone;
-  }, [scene, url]);
+  }, [scene]);
   useEffect(
     () => () => {
       model.traverse((node) => {
@@ -128,54 +103,45 @@ function FramedStudy({
   );
 }
 export function preloadIntroRoom() {
-  useLoader.preload(GalleryAssetLoader, LOCAL_ASSETS.gallery);
+  useLoader.preload(GLTFLoader, ASSETS.gallery);
 }
 
 export function SceneContents({
   onSelect,
-  showSculpture = true,
-  modelUrl = ASSETS.gallery,
+  intro = false,
 }: {
   onSelect?: (index: number) => void;
-  showSculpture?: boolean;
-  modelUrl?: string;
+  intro?: boolean;
 }) {
-  if (modelUrl === ASSETS.gallery) {
-    return (
-      <>
-        <GalleryModel url={modelUrl} />
-        <GalleryExhibits onSelect={onSelect} />
-      </>
-    );
-  }
   return (
     <>
-      <GalleryModel url={modelUrl} />
-      <FramedStudy
-        index={0}
-        position={[-13, 2.25, -7.92]}
-        onSelect={onSelect}
-      />
-      <FramedStudy
-        index={1}
-        position={[-0.8, 2.25, -7.92]}
-        onSelect={onSelect}
-      />
-      <FramedStudy index={2} position={[8, 2.25, -7.92]} onSelect={onSelect} />
-      <FramedStudy
-        index={3}
-        position={[4.16, 2.25, -0.5]}
-        rotation={[0, -Math.PI / 2, 0]}
-        onSelect={onSelect}
-      />
-      <mesh position={[1.5, 0.65, -0.5]} castShadow receiveShadow>
-        <boxGeometry args={[1.2, 1.3, 1.2]} />
-        <meshStandardMaterial color="#e2e0d7" roughness={0.8} />
-      </mesh>
-      {showSculpture && (
-        <mesh position={[1.5, 1.95, -0.5]} rotation={[0, -0.2, 0]} castShadow>
-          <RibbonSculpture />
-        </mesh>
+      <GalleryModel />
+      {intro ? (
+        <>
+          <FramedStudy
+            index={0}
+            position={[-13, 2.25, -7.92]}
+            onSelect={onSelect}
+          />
+          <FramedStudy
+            index={1}
+            position={[-0.8, 2.25, -7.92]}
+            onSelect={onSelect}
+          />
+          <FramedStudy
+            index={2}
+            position={[8, 2.25, -7.92]}
+            onSelect={onSelect}
+          />
+          <FramedStudy
+            index={3}
+            position={[4.16, 2.25, -0.5]}
+            rotation={[0, -Math.PI / 2, 0]}
+            onSelect={onSelect}
+          />
+        </>
+      ) : (
+        <GalleryExhibits onSelect={onSelect} />
       )}
     </>
   );
