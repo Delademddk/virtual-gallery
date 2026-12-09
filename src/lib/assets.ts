@@ -1,8 +1,8 @@
 export const ASSET_BASE_URL =
-  "https://pub-88143a0f276942df8ffa2728539467a4.r2.dev";
+  "https://assets.randgfoods.com";
 
 export const ASSETS = {
-  gallery: `${ASSET_BASE_URL}/models/gallery/virtual_gallery_5.glb`,
+  gallery: `${ASSET_BASE_URL}/models/gallery/Virtual_Gallery_Final.glb`,
 };
 
 export const LOCAL_ASSETS = {

@@ -13,10 +13,6 @@ export type TravelRequest = {
   stopId: string;
   kind: "jump" | "tour";
 };
-export type TourStopIssue = {
-  id: string;
-  reason: "missing-node" | "no-clear-position";
-};
 const definitions: {
   id: string;
   title: string;
@@ -78,26 +74,19 @@ const definitions: {
 export function resolveTourStops(
   root: THREE.Object3D,
   world: ReturnType<typeof buildCollisionWorld>,
-  onIssue?: (issue: TourStopIssue) => void,
 ): TourStop[] {
   root.updateWorldMatrix(true, true);
   return definitions.flatMap((def) => {
     const node = def.node ? root.getObjectByName(def.node) : undefined;
-    if (def.node && !node) {
-      onIssue?.({ id: def.id, reason: "missing-node" });
-      return [];
-    }
+    if (def.node && !node) return [];
     const target = node
       ? new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3())
       : new THREE.Vector3(...def.target!);
     if (def.id === "portrait") target.y = 1.9;
     if (def.id === "western") target.y = 1.7;
     const preferred = new THREE.Vector3(...def.position);
-    const position = world.findClearPosition(preferred, 3);
-    if (!position) {
-      onIssue?.({ id: def.id, reason: "no-clear-position" });
-      return [];
-    }
+    const position = world.findSpawn(preferred);
+    if (position.distanceTo(preferred) > 3) return [];
     return [
       {
         id: def.id,

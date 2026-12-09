@@ -12,7 +12,6 @@ import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { ASSETS } from "@/lib/assets";
 import type { TourStop, TravelRequest } from "./controls/tourStops";
 import GalleryEnvironment from "./GalleryEnvironment";
 import GalleryExhibits from "./GalleryExhibits";
@@ -22,8 +21,8 @@ import { studies } from "@/src/data/studies";
 export const galleryView: [number, number, number] = [2.7, 2.8, 6.6];
 export const galleryTarget: [number, number, number] = [-1.5, 2, -3];
 
-function GalleryModel() {
-  const { scene } = useLoader(GLTFLoader, ASSETS.gallery);
+function GalleryModel({ source }: { source: string }) {
+  const { scene } = useLoader(GLTFLoader, source);
   const model = useMemo(() => {
     const clone = scene.clone(true);
     clone.traverse((node) => {
@@ -102,20 +101,18 @@ function FramedStudy({
     </group>
   );
 }
-export function preloadIntroRoom() {
-  useLoader.preload(GLTFLoader, ASSETS.gallery);
-}
-
 export function SceneContents({
+  source,
   onSelect,
   intro = false,
 }: {
+  source: string;
   onSelect?: (index: number) => void;
   intro?: boolean;
 }) {
   return (
     <>
-      <GalleryModel />
+      <GalleryModel source={source} />
       {intro ? (
         <>
           <FramedStudy
@@ -161,15 +158,15 @@ function CameraPath({ progress }: { progress: number }) {
   return null;
 }
 export class SceneBoundary extends Component<
-  { children: ReactNode; onFailure?: () => void },
+  { children: ReactNode; onFailure?: (error: unknown) => void },
   { failed: boolean }
 > {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  componentDidCatch() {
-    this.props.onFailure?.();
+  componentDidCatch(error: unknown) {
+    this.props.onFailure?.(error);
   }
   render() {
     return this.state.failed ? (
@@ -190,6 +187,7 @@ function Loaded({ onReady }: { onReady?: () => void }) {
   return null;
 }
 export default function GalleryScene({
+  source,
   progress = 0,
   active = true,
   interactive = false,
@@ -212,6 +210,7 @@ export default function GalleryScene({
   onHover,
   onExhibits,
 }: {
+  source: string;
   progress?: number;
   active?: boolean;
   interactive?: boolean;
@@ -220,7 +219,7 @@ export default function GalleryScene({
   onSelect?: (id: string) => void;
   onHover?: (id: string | null) => void;
   onExhibits?: (ids: string[]) => void;
-  onFailure?: () => void;
+  onFailure?: (error: unknown) => void;
   walking?: boolean;
   dragLookOnly?: boolean;
   input?: RefObject<NavigationInput>;
@@ -270,7 +269,8 @@ export default function GalleryScene({
         />
         <Suspense fallback={null}>
           <group ref={world}>
-            <SceneContents />
+            {/* Exhibit selection is handled by FirstPerson (onSelect below). */}
+            <SceneContents source={source} />
           </group>
           {interactive && input && onPause ? (
             <FirstPerson

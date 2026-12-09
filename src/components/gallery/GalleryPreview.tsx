@@ -29,6 +29,12 @@ import type { NavigationInput } from "../three/controls/FirstPerson";
 import { findExhibit } from "@/src/data/exhibits";
 import ExhibitView from "./ExhibitView";
 import { LOCAL_ASSETS } from "@/lib/assets";
+import {
+  reportGalleryAssetParseFailure,
+  retryGalleryAsset,
+} from "@/lib/galleryAsset";
+import type { GalleryAssetSnapshot } from "@/lib/galleryAssetManager";
+import { useGalleryAsset } from "@/src/hooks/useGalleryAsset";
 const Scene = dynamic(() => import("@/src/components/three/GalleryScene"), {
   ssr: false,
 });
@@ -62,12 +68,31 @@ function GallerySidePanel({
   );
 }
 
-/** Real loader counts from three's default loading manager. */
-function LoadingProgress() {
+function formatBytes(bytes: number) {
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/** Byte progress comes from the one application-wide streamed request. */
+function LoadingProgress({ asset }: { asset: GalleryAssetSnapshot }) {
   const loaded = useProgress((state) => state.loaded);
   const total = useProgress((state) => state.total);
-  const fraction = total ? Math.min(1, loaded / total) : 0;
-  const preparing = total > 0 && loaded >= total;
+  const downloading = asset.phase === "downloading";
+  const fraction = asset.totalBytes
+    ? Math.min(1, asset.loadedBytes / asset.totalBytes)
+    : asset.phase === "ready" || asset.phase === "preparing"
+      ? 1
+      : 0;
+  const progress = Math.round(fraction * 100);
+  const label =
+    asset.phase === "checking-cache"
+      ? "Checking for a saved gallery…"
+      : downloading
+        ? asset.totalBytes
+          ? `Downloading ${formatBytes(asset.loadedBytes)} of ${formatBytes(asset.totalBytes)}.`
+          : `Downloading ${formatBytes(asset.loadedBytes)}.`
+        : asset.source === "persistent-cache"
+          ? "Preparing the room…"
+          : "Model ready. Preparing the room…";
   return (
     <>
       <span
@@ -76,17 +101,19 @@ function LoadingProgress() {
         aria-label="Gallery loading progress"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(fraction * 100)}
+        aria-valuenow={asset.totalBytes ? progress : undefined}
         style={{ "--progress": fraction } as CSSProperties}
       >
         <span />
       </span>
       <span>
-        {preparing
-          ? "Files loaded. Preparing the room…"
-          : "Bringing the space into view."}{" "}
+        {label}{" "}
         <span className="gallery-progress-label" aria-hidden="true">
-          {total ? `${loaded} / ${total} files` : ""}
+          {asset.phase === "ready" && total
+            ? `${loaded} / ${total} files`
+            : asset.totalBytes
+              ? `${progress}%`
+              : ""}
         </span>
       </span>
     </>
@@ -120,6 +147,7 @@ function requestPointerLook(onFailure: () => void) {
 }
 
 export default function GalleryPreview() {
+  const galleryAsset = useGalleryAsset();
   const input = useRef<NavigationInput>({
     move: { x: 0, y: 0 },
     look: { x: 0, y: 0 },
@@ -228,14 +256,29 @@ export default function GalleryPreview() {
   );
   const [touchControls, setTouchControls] = useState(false);
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [sceneFailed, setSceneFailed] = useState(false);
   const [help, setHelp] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [exhibitIds, setExhibitIds] = useState<string[]>([]);
   const [hovered, setHovered] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const onReady = useCallback(() => setReady(true), []);
-  const onFailure = useCallback(() => setFailed(true), []);
+  const onReady = useCallback(() => {
+    setSceneFailed(false);
+    setReady(true);
+  }, []);
+  const onFailure = useCallback((error: unknown) => {
+    setReady(false);
+    setSceneFailed(true);
+    reportGalleryAssetParseFailure(error);
+  }, []);
+  const retryLoading = useCallback(() => {
+    setReady(false);
+    setSceneFailed(false);
+    void retryGalleryAsset().catch(() => {
+      // The shared store exposes the error to this loading screen.
+    });
+  }, []);
+  const failed = sceneFailed || galleryAsset.phase === "error";
   // Opening an exhibit pauses walking (which releases mouse lock) and the
   // tour. The camera is not moved, so closing returns to the same view.
   const onSelect = useCallback((id: string) => {
@@ -400,13 +443,13 @@ export default function GalleryPreview() {
             {failed ? (
               <>
                 <span>The 3D space couldn’t load.</span>
-                <button onClick={() => location.reload()}>Try again</button>
+                <button onClick={retryLoading}>Try again</button>
                 <Link href="/#collection">Browse the collection</Link>
               </>
             ) : ready ? (
               <span>Your visit is ready.</span>
             ) : (
-              <LoadingProgress />
+              <LoadingProgress asset={galleryAsset} />
             )}
           </div>
         </div>
@@ -416,33 +459,36 @@ export default function GalleryPreview() {
         </div>
       </section>
       <div className="gallery-canvas" aria-hidden={!entered}>
-        <Scene
-          interactive
-          walking={walking}
-          dragLookOnly={dragLookOnly}
-          input={input}
-          onPause={pause}
-          onPointerLockChange={pointerLockChanged}
-          onPointerLockError={pointerLockFailed}
-          resetKey={resetKey}
-          active={
-            !help &&
-            !mapOpen &&
-            selected === null &&
-            (!ready || walking || tourPlaying || travel?.kind === "jump")
-          }
-          travel={travel}
-          touring={tourPlaying && !mapOpen && !help && selected === null}
-          onCatalog={onCatalog}
-          onArrive={onArrive}
-          onTravelError={onTravelError}
-          onPosition={onPosition}
-          onReady={onReady}
-          onSelect={onSelect}
-          onHover={onHover}
-          onExhibits={onExhibits}
-          onFailure={onFailure}
-        />
+        {galleryAsset.sourceUrl ? (
+          <Scene
+            source={galleryAsset.sourceUrl}
+            interactive
+            walking={walking}
+            dragLookOnly={dragLookOnly}
+            input={input}
+            onPause={pause}
+            onPointerLockChange={pointerLockChanged}
+            onPointerLockError={pointerLockFailed}
+            resetKey={resetKey}
+            active={
+              !help &&
+              !mapOpen &&
+              selected === null &&
+              (!ready || walking || tourPlaying || travel?.kind === "jump")
+            }
+            travel={travel}
+            touring={tourPlaying && !mapOpen && !help && selected === null}
+            onCatalog={onCatalog}
+            onArrive={onArrive}
+            onTravelError={onTravelError}
+            onPosition={onPosition}
+            onReady={onReady}
+            onSelect={onSelect}
+            onHover={onHover}
+            onExhibits={onExhibits}
+            onFailure={onFailure}
+          />
+        ) : null}
       </div>
       <header className="gallery-header" hidden={!entered}>
         <Link href="/" aria-label="AZANIA home" className="small-logo">
