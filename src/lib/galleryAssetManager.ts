@@ -42,6 +42,15 @@ export type GalleryAssetManagerOptions = {
   maxAgeMs?: number;
 };
 
+/** Same as markGallery in galleryTiming.ts (kept local for the Node tests). */
+function markGallery(name: string) {
+  try {
+    globalThis.performance?.mark?.(`azania:${name}`);
+  } catch {
+    // Timing is diagnostic only.
+  }
+}
+
 const CACHE_NAME = "azania-gallery-glb-v1";
 const CACHE_TIMESTAMP_HEADER = "x-azania-gallery-cached-at";
 const DEFAULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -232,7 +241,10 @@ export class GalleryAssetManager {
       if (!skipCache && cache) {
         const cached = await this.readCachedResource(cache);
         this.setSnapshot({ cacheLookupMs: this.now() - cacheStartedAt });
-        if (cached) return this.prepareResource(cached, "persistent-cache");
+        if (cached) {
+          markGallery("model-from-cache");
+          return this.prepareResource(cached, "persistent-cache");
+        }
       } else {
         this.setSnapshot({ cacheLookupMs: this.now() - cacheStartedAt });
       }
@@ -279,6 +291,7 @@ export class GalleryAssetManager {
       loadedBytes: 0,
       totalBytes: 0,
     });
+    markGallery("model-request");
     const response = await this.fetchImpl(this.options.modelUrl, {
       cache: "default",
       credentials: "omit",
@@ -290,6 +303,7 @@ export class GalleryAssetManager {
 
     const totalBytes = Number(response.headers.get("content-length")) || 0;
     const blob = await this.readResponse(response, totalBytes);
+    markGallery("model-downloaded");
     this.setSnapshot({
       phase: "preparing",
       loadedBytes: blob.size,
@@ -390,7 +404,13 @@ export class GalleryAssetManager {
       const entries = await cache.keys();
       await Promise.all(
         entries
-          .filter((entry) => entry.url !== this.options.modelUrl)
+          // Cache entries store absolute URLs; resolve the configured URL
+          // the same way, or a site-relative model URL would never match and
+          // its own entry would be deleted on every visit.
+          .filter(
+            (entry) =>
+              entry.url !== new URL(this.options.modelUrl, entry.url).href,
+          )
           .map((entry) => cache.delete(entry)),
       );
     } catch {

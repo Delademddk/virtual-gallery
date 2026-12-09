@@ -79,6 +79,8 @@ After loading, `GalleryModel` changes a **clone** of the model; the original fil
 - **Clones materials and enables shadows**, except for transparent (transmission) glass.
 - **Calibrates the imported lighting** with `prepareImportedLighting` (`src/components/three/lighting/GalleryLighting.tsx`): one scale for all Blender lights, re-attached spot targets, each track spot aimed at a painting, and simple glass instead of refractive glass.
 
+`GalleryModel` also finishes the artifacts, paints the pedestals and painting mounts, and adds coloured pools (`materials/`, `lighting/colourPools.ts`). The loader decodes meshopt-compressed models (Three's `MeshoptDecoder`). Two unwanted boards (`Cube.009`, `Cube.010`) are removed from the room before collision is built.
+
 The website's own lights (`GalleryLighting`) are a soft hemisphere fill, one skylight "sun" (the only shadow caster), three painting spots and three exhibit spots. `FloorFinish` adds contact shadows and floor pools; it sits outside the room group, so collision and exhibit picking ignore it. Every value is in `src/components/three/lighting/lightingConfig.ts`; see [Gallery lighting](design-and-animation.md#5-gallery-lighting).
 
 ### Exhibits

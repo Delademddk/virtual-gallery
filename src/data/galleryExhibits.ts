@@ -1,3 +1,4 @@
+import { versioned } from "@/lib/assets";
 // Team-uploaded preview labels; historical descriptions and credits are pending.
 const paintingTitles = [
   "African Mask",
@@ -20,7 +21,7 @@ export const paintings = paintingTitles.map((title, index) => ({
   id: `painting-${index + 1}`,
   title,
   category: "Team image collection",
-  image: `/images/paintings/${encodeURIComponent(title)}.jpg`,
+  image: versioned(`/images/paintings/${encodeURIComponent(title)}.jpg`),
   description:
     "Image supplied by the project team. This preview label follows the uploaded filename; attribution, image rights and historical interpretation are awaiting the team's verified exhibit captions.",
 }));

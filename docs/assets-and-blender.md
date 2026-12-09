@@ -120,6 +120,17 @@ Status: **Complete, for team review** (9 December 2026). Every artifact except t
 - **Missing materials in the export:** both drums, one part of the Asantewa stool, the pedestals, the West platform and the painting panels. The loader shows these as white, fully metallic, fully rough (dull grey metal). Drums and stool get **interpreted** wood colours; pedestals matte warm white (see `pedestals` in the lighting config). Painting panels are unchanged.
 - **Needs Blender:** re-export the Asantewa stool with its wood texture; give the drums, pedestals and panels real materials; optionally a separate material slot for drum heads and the kora's soundboard.
 
+### Display panels
+
+The square panels behind the paintings are `Cube.008`–`Cube.019`. They were exported **without a material** (they showed as grey or dark slate rough metal) and now have a matte warm finish (`src/components/three/materials/mounts.ts`).
+
+Two boards are **removed** from the room by the website (`REMOVED_BOARDS`, 9 December 2026), together with their colliders; the partition wall and its collision remain:
+
+- `Cube.010`, partition west face: a 25 cm slab whose front face covered the painting **Portrait of Queen Nzinga**, so it showed as a blank board. The painting is now visible on the partition.
+- `Cube.009`, partition east face: an empty board.
+
+In Blender: delete both boards from the source so a future export does not bring them back (the website removes them by name either way).
+
 ## 5. Skybox and textures
 
 - Skybox: a regular sRGB JPEG equirectangular panorama. Replace the file at the same path to change it. HDR files are not supported by the current loader.

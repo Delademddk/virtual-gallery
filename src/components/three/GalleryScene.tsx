@@ -13,6 +13,8 @@ import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { markGallery, timeGallery } from "@/lib/galleryTiming";
 import type { TourStop, TravelRequest } from "./controls/tourStops";
 import GalleryEnvironment from "./GalleryEnvironment";
 import GalleryExhibits from "./GalleryExhibits";
@@ -23,6 +25,7 @@ import GalleryLighting, {
 } from "./lighting/GalleryLighting";
 import { applyArtifactFinishes } from "./materials/artifactFinishes";
 import { applyColourPools } from "./lighting/colourPools";
+import { applyMountFinish, removeBoards } from "./materials/mounts";
 import {
   GALLERY_LIGHTING,
   detectLightingQuality,
@@ -33,6 +36,10 @@ import { studies } from "@/src/data/studies";
 export const galleryView: [number, number, number] = [2.7, 2.8, 6.6];
 export const galleryTarget: [number, number, number] = [-1.5, 2, -3];
 
+function withMeshopt(loader: GLTFLoader) {
+  loader.setMeshoptDecoder(MeshoptDecoder);
+}
+
 function GalleryModel({
   source,
   quality,
@@ -40,8 +47,11 @@ function GalleryModel({
   source: string;
   quality: LightingQuality;
 }) {
-  const { scene } = useLoader(GLTFLoader, source);
-  const model = useMemo(() => {
+  // Meshopt-compressed models (EXT_meshopt_compression) decode with Three's
+  // bundled decoder; uncompressed models load exactly as before.
+  const { scene } = useLoader(GLTFLoader, source, withMeshopt);
+  markGallery("model-parsed");
+  const model = useMemo(() => timeGallery("materials", () => {
     const clone = scene.clone(true);
     clone.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
@@ -66,8 +76,12 @@ function GalleryModel({
     applyArtifactFinishes(clone);
     // Pedestal paint and coloured pools of light (lighting/colourPools.ts).
     applyColourPools(clone);
+    // Remove two unwanted boards, then finish the painting mounts
+    // (materials/mounts.ts). Runs before collision is built from the room.
+    removeBoards(clone);
+    applyMountFinish(clone);
     return clone;
-  }, [scene, quality]);
+  }), [scene, quality]);
   useEffect(
     () => () => {
       model.traverse((node) => {

@@ -265,3 +265,45 @@ test("parse failure revokes the session URL and retry downloads a new copy", asy
   assert.notEqual(second.sourceUrl, first.sourceUrl);
   assert.equal(fetches, 2);
 });
+
+test("a site-relative model URL reuses its own cache entry", async () => {
+  // Browsers resolve relative cache keys against the page and store them absolute.
+  const base = "https://site.example/gallery";
+  const resolve = (input) =>
+    input instanceof Request ? input.url : new URL(String(input), base).href;
+  const entries = new Map();
+  const cache = {
+    async match(input) {
+      return entries.get(resolve(input))?.clone();
+    },
+    async put(input, response) {
+      entries.set(resolve(input), response.clone());
+    },
+    async delete(input) {
+      return entries.delete(resolve(input));
+    },
+    async keys() {
+      return [...entries.keys()].map((url) => new Request(url));
+    },
+  };
+  entries.set(
+    "https://site.example/models/room.v2.glb",
+    glbResponse({ payloadBytes: 8, cachedAt: 900 }),
+  );
+  let requests = 0;
+  const manager = new GalleryAssetManager({
+    modelUrl: "/models/room.v2.glb",
+    fetchImpl: async () => {
+      requests += 1;
+      return glbResponse({ payloadBytes: 8 });
+    },
+    getCacheStorage: () => ({ open: async () => cache }),
+    createObjectURL: () => "blob:room",
+    revokeObjectURL: () => {},
+    now: () => 1_000,
+  });
+  const resource = await manager.load();
+  assert.equal(resource.source, "persistent-cache");
+  assert.equal(requests, 0);
+  assert.equal(entries.size, 1);
+});

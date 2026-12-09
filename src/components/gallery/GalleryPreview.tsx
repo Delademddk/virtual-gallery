@@ -405,7 +405,9 @@ export default function GalleryPreview() {
         ref={galleryMusic}
         src={LOCAL_ASSETS.galleryMusic}
         loop
-        preload="auto"
+        // Streams from the moment the visitor enters (play), instead of
+        // fetching 6 MB while the room is still loading.
+        preload="none"
       />
       <section
         className={`gallery-welcome${entered ? " gallery-welcome--entered" : ""}`}

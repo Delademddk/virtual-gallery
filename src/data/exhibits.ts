@@ -1,3 +1,4 @@
+import { versioned } from "@/lib/assets";
 import { paintings } from "./galleryExhibits";
 
 /**
@@ -140,7 +141,7 @@ const textCache = new Map<string, Promise<ExhibitText>>();
 export function loadExhibitText(file: string): Promise<ExhibitText> {
   let pending = textCache.get(file);
   if (!pending) {
-    pending = fetch(`/arts-history/${file}.txt`)
+    pending = fetch(versioned(`/arts-history/${file}.txt`))
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.text();

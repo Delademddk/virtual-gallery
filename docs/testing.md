@@ -140,6 +140,11 @@ Record results in `docs/qa/` with the date, device, browser and what passed or f
 
 **Note for automated testing:** headless Chrome renders the 3D gallery with software graphics at roughly 1 frame per second. CSS animations in `/gallery` can therefore look frozen in automated screenshots. This is a test-environment limit; check animations on real hardware.
 
+## Repeatable views and loading measurements
+
+- In development, `/gallery?view=x,y,z,lookX,lookY,lookZ` places the camera when the room is ready (for example `?view=0.6,1.65,-1.8,4.1,2.4,-1.8` faces the partition's west side). Production builds ignore it.
+- Loading steps are recorded as `azania:*` marks and measures in the Performance panel: `model-request`, `model-downloaded` or `model-from-cache`, `model-parsed`, `materials`, `collision`, `routes`, `thumbnails`, `walk-ready`. Measure fresh visits in a new browser profile and repeat visits in the same profile, on a production build (`npm run build && npm start`). Results: [gallery-asset-cache.md](gallery-asset-cache.md#speed-measured-9-december-2026).
+
 ## Visual review without hover highlights
 
 In development, open `/gallery?nohover` to turn off the hover highlight and label (for screenshots of materials and lighting). Production builds ignore the flag. With it, Enter does not open the centred exhibit; use a click or **Exhibits**.
