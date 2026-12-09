@@ -86,7 +86,6 @@ export function FirstPerson({
   useEffect(() => {
     if (!world.current) return;
     collision.current = buildCollisionWorld(world.current);
-    const startPosition = collision.current.findSpawn();
     planner.current = createRoutePlanner(collision.current);
     catalog.current = resolveTourStops(world.current, collision.current);
     try {
@@ -95,7 +94,7 @@ export function FirstPerson({
       /* Navigation still works when a device cannot capture thumbnails. */
     }
     onCatalog?.(catalog.current);
-    camera.position.copy(startPosition);
+    camera.position.copy(collision.current.findSpawn());
     orientation.current = { yaw: 0, pitch: 0 };
     camera.rotation.set(0, 0, 0, "YXZ");
     onPosition?.(camera.position.toArray() as [number, number, number]);

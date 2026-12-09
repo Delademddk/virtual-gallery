@@ -1,6 +1,6 @@
 # Assets and Blender
 
-Where every asset lives, which ones the website actually uses, and how to add or export new ones. Checked against the code on 8 December 2026.
+Where every asset lives, which ones the website actually uses, and how to add or export new ones. Checked against the code on 9 December 2026.
 
 Anything in `public/` is served at the site root: `public/images/gallery-interior.jpg` becomes `/images/gallery-interior.jpg`. It can also be downloaded by anyone once the site is deployed.
 
@@ -10,9 +10,7 @@ Anything in `public/` is served at the site root: `public/images/gallery-interio
 
 | Asset | Location | Used by |
 | --- | --- | --- |
-| Final gallery room (68 MB) | Hosted: `ASSETS.gallery` in `src/lib/assets.ts` | `/gallery` (first choice) |
-| Fallback gallery room | `public/models/gallery.glb` | `/gallery` if the hosted file fails |
-| 14 artifact models | `public/models/vg_artifacts/*.glb` (all 14 `.glb` files) | `/gallery`, listed in `src/data/galleryExhibits.ts` |
+| Final gallery room (68 MB) | Hosted: `ASSETS.gallery` in `src/lib/assets.ts` | Preloaded from the root layout and used by `/gallery` |
 | 15 paintings | `public/images/paintings/*.jpg` | `/gallery` walls and information panels |
 | Skybox panorama (4096 × 2048) | `public/environments/skybox/rural_asphalt_road_4k.jpg` | `/gallery` background through the skylights |
 | Hero photograph | `public/images/gallery-entrance-current.jpg` | Homepage hero |
@@ -28,6 +26,8 @@ Anything in `public/` is served at the site root: `public/images/gallery-interio
 
 | Asset | Location | Status |
 | --- | --- | --- |
+| Earlier gallery room export | `public/models/gallery.glb` | Retained on disk but not referenced by the active runtime |
+| 14 standalone artifact exports | `public/models/vg_artifacts/*.glb` | Retained on disk but not referenced by the active runtime; the displayed artifacts are embedded in the hosted room |
 | Baked lightmaps `BAKE1–8.png`, `BAKE_FLOOR.png` | `public/textures/lightmaps/` | Waiting for a matching export, see [section 6](#6-baked-lighting-lightmaps) |
 | 8 Blender source files for artifacts | `public/models/vg_artifacts/*.blend` | Source files only |
 | `Ghana_Virtual_Gallery_V1.blend`, `BlenderPractice.blend`, `BlenderPractice.blend1` | `public/models/` | Source or practice files |
@@ -53,24 +53,15 @@ The background track `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` is l
 
 ### Add a 3D artifact
 
-1. Export the model as `.glb` (see [section 4](#4-blender-export-rules)) and put it in `public/models/vg_artifacts/`, e.g. `my_object.glb`.
-2. Add an entry to `artifacts` in `src/data/galleryExhibits.ts`:
+The active site does not load standalone artifact GLBs. Add the object to the Blender
+gallery source, preserve the established object names and transforms, then publish a
+new versioned combined gallery GLB and update `ASSETS.gallery`. Keep the existing file
+inactive until the new hosted model is verified. Run the navigation tests and walk the
+room to verify collision, spawn resolution and tour routes.
 
-   ```ts
-   {
-     file: "my_object",        // file name without .glb
-     name: "my_object_display", // unique scene name; tour stops can target it
-     title: "My object",        // display label
-     position: [x, plinthTop, z], // y = plinth height; the plinth is generated
-     height: 1.0,               // target object height in units (width/depth capped at 1.35)
-   },
-   ```
-
-3. Choose a position on the floor (x −18 to 18, z −8 to 8) that leaves room to walk. Plinths are 1.5 × 1.5 units and block movement.
-4. Run the app. Walk around the object to check collision, and confirm the entrance spawn and tour routes still work. Run `node --test tests/`.
-5. If the hosted room model already contains a copy of this object, add its exact Blender object name to the removal list in `GalleryModel` (`src/components/three/GalleryScene.tsx`) so it isn't shown twice.
-
-To make the object a tour stop, add an entry to `definitions` in `src/components/three/controls/tourStops.ts` with `node: "<name>"` and a clear viewing `position`.
+To make the embedded object a tour stop, add an entry to `definitions` in
+`src/components/three/controls/tourStops.ts` with its Blender node name and a clear
+viewing position.
 
 ### Add or replace a painting
 
@@ -93,8 +84,7 @@ Homepage images are ordinary JPEGs referenced directly in components and `src/da
 | Keep the floor about 36 × 16 units, centred on the origin | Map, mounts, tour positions and spawn assume this layout |
 | Keep `African_bust`, `golden_stool`, `Oware_board`, `zulu_pot`, `kora` and `Gye_Nyame` names | Tour stops look these up |
 | Keep the entrance area near `[0, 6]` (x, z) clear | Visitors start there |
-| Artifact scale and origin do not matter much | Each artifact is re-centred and resized from `height` |
-| Artifact front should face the visitor in Blender's **Front view (Numpad 1)**, i.e. the side facing −Y | Becomes +Z in glTF, which faces the entrance. Pieces on the west and east walls are turned automatically. |
+| Preserve embedded artifact scale, origin and transforms | The combined GLB is displayed directly; the web app does not recenter standalone objects |
 
 Real-world size of one unit (e.g. 1 unit = 1 metre): **To be confirmed** by the modelling team.
 
