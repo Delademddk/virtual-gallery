@@ -14,7 +14,7 @@ const steps = [
   },
   {
     title: "Find your angle",
-    text: "Use WASD or arrow keys to walk and drag the scene to look. On a phone, drag the joystick and drag the scene to look around.",
+    text: "Use WASD or arrow keys to walk and move the mouse to look. On a phone, drag the joystick and drag the scene to look around.",
     icon: Move,
   },
   {

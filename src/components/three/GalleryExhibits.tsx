@@ -22,13 +22,7 @@ const mounts: { position: [number, number, number]; rotation: number }[] = [
   })),
 ];
 
-function Painting({
-  index,
-  onSelect,
-}: {
-  index: number;
-  onSelect?: (index: number) => void;
-}) {
+function Painting({ index }: { index: number }) {
   const image = useTexture(paintings[index].image);
   const bitmap = image.image as HTMLImageElement;
   const aspect = bitmap.width / bitmap.height;
@@ -39,15 +33,8 @@ function Painting({
     <group
       position={mount.position}
       rotation={[0, mount.rotation, 0]}
-      userData={{ studyIndex: index }}
-      onClick={
-        onSelect
-          ? (event) => {
-              event.stopPropagation();
-              onSelect(index);
-            }
-          : undefined
-      }
+      // Hover, click and keyboard selection are handled by FirstPerson.
+      userData={{ exhibitId: paintings[index].id }}
     >
       <mesh castShadow>
         <boxGeometry args={[width + 0.18, height + 0.18, 0.08]} />
@@ -61,15 +48,11 @@ function Painting({
   );
 }
 
-export default function GalleryExhibits({
-  onSelect,
-}: {
-  onSelect?: (index: number) => void;
-}) {
+export default function GalleryExhibits() {
   return (
     <>
       {paintings.map((painting, index) => (
-        <Painting key={painting.id} index={index} onSelect={onSelect} />
+        <Painting key={painting.id} index={index} />
       ))}
     </>
   );

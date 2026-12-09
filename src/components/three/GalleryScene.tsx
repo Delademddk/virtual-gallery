@@ -141,7 +141,7 @@ export function SceneContents({
           />
         </>
       ) : (
-        <GalleryExhibits onSelect={onSelect} />
+        <GalleryExhibits />
       )}
     </>
   );
@@ -200,6 +200,8 @@ export default function GalleryScene({
   dragLookOnly = false,
   input,
   onPause,
+  onPointerLockChange,
+  onPointerLockError,
   resetKey = 0,
   travel,
   touring,
@@ -207,17 +209,24 @@ export default function GalleryScene({
   onArrive,
   onTravelError,
   onPosition,
+  onHover,
+  onExhibits,
 }: {
   progress?: number;
   active?: boolean;
   interactive?: boolean;
   onReady?: () => void;
-  onSelect?: (index: number) => void;
+  /** Called with an exhibit id from src/data/exhibits.ts. */
+  onSelect?: (id: string) => void;
+  onHover?: (id: string | null) => void;
+  onExhibits?: (ids: string[]) => void;
   onFailure?: () => void;
   walking?: boolean;
   dragLookOnly?: boolean;
   input?: RefObject<NavigationInput>;
   onPause?: () => void;
+  onPointerLockChange?: (locked: boolean) => void;
+  onPointerLockError?: () => void;
   resetKey?: number;
   travel?: TravelRequest | null;
   touring?: boolean;
@@ -261,7 +270,7 @@ export default function GalleryScene({
         />
         <Suspense fallback={null}>
           <group ref={world}>
-            <SceneContents onSelect={active ? onSelect : undefined} />
+            <SceneContents />
           </group>
           {interactive && input && onPause ? (
             <FirstPerson
@@ -270,8 +279,12 @@ export default function GalleryScene({
               walking={walking && active}
               dragLookOnly={dragLookOnly}
               onPause={onPause}
+              onPointerLockChange={onPointerLockChange}
+              onPointerLockError={onPointerLockError}
               onReady={onReady}
-              onSelect={onSelect}
+              onSelect={active ? onSelect : undefined}
+              onHover={onHover}
+              onExhibits={onExhibits}
               resetKey={resetKey}
               travel={travel}
               touring={touring}
