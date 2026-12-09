@@ -68,7 +68,7 @@ npx oxlint app src               # lint (see note below; verified 8 Dec 2026)
 Known limitations:
 
 - Exhibit names follow the team's filenames. **Historical descriptions, attribution and image rights have not been verified.** No cultural provenance has been inferred.
-- The full gallery model is **68 MB** and is downloaded from a hosted bucket on every first visit. If that fails, a smaller checked-in room (without the hosted model's embedded details) is used instead.
+- The gallery model is **68 MB** and is downloaded from a hosted server, then kept in the browser's Cache Storage for seven days (see [docs/gallery-asset-cache.md](docs/gallery-asset-cache.md)). There is no local fallback: if the download fails, the gallery shows an error with Try again.
 - Layout has been tested in browser viewports only. **Physical phone and tablet testing is still outstanding.**
 - Deployment: **To be confirmed.** There is no deployment configuration in the repository.
 - Project licence: **To be confirmed.** There is no `LICENSE` file.

@@ -104,8 +104,21 @@ Real-world size of one unit (e.g. 1 unit = 1 metre): **To be confirmed** by the 
 - Apply transforms before export if an object appears rotated or scaled unexpectedly.
 - The hosted room was exported with Blender glTF exporter v5.2.41. To update the hosted room, upload the new file to the hosting bucket (**access details To be confirmed**) or change `ASSETS.gallery`. **Uploading a `.blend` does not update the website.**
 - Keep files small. The room is already 68 MB. Prefer reasonable texture sizes, and test load time on a phone.
-- Light intensities from Blender are scaled by 0.002 in the browser. Do not tune lights in Blender to compensate without telling the web team.
-- Glass with transmission is excluded from shadow casting automatically.
+- Lights: export with **Punctual Lights** enabled. Point and spot lights come through; area lights do not exist in glTF and are dropped. The browser multiplies every Blender light by one factor (`blender.intensityScale` in `src/components/three/lighting/lightingConfig.ts`), so keep relative strengths in Blender meaningful and tell the web team before changing them.
+- **Aim track spots at the artwork in Blender.** The current `Spot_Back_*` and `Spot_Front_*` point straight down at the floor; the website aims each one at a painting until a corrected export arrives (`blender.aims`, by light name — keep the names).
+- Light fixtures have no emissive material, so their lenses cannot glow. To make fixtures read as light sources, give the lens or diffuser faces a separate material with an Emission colour.
+- Glass with transmission is excluded from shadow casting automatically, and is drawn as simple transparent glass in the browser for speed.
+
+### Artifact materials
+
+Status: **Complete, for team review** (9 December 2026). Every artifact except the textured portrait bust has a finish; colours marked as interpretations below need team confirmation.
+
+- Most artifacts (figures, nkisi, akuaba, kora, Zulu pot) are coloured with **vertex colours** and have **no UV maps**, so image textures cannot be applied without unwrapping in Blender.
+- `src/components/three/materials/artifactFinishes.ts` adds wood, clay and metal surface detail in the shader instead, sized in metres from each object's own position. It keeps the existing colours, needs no UVs or downloads, and bakes no shadows or highlights.
+- **Library** (`FINISHES`): wood, dark wood, gourd, clay, polished metal (gold and brass, colour kept), iron, paint. Vertex-coloured models are classified part by part from their stored colour: reds, whites and yellows become paint, the nkisi's grey nails iron, browns the artifact's base material.
+- **Red palette (material colours):** brick red `#9a3b2c` on the nkisi skirts (was coral `#d26058`), deep oxblood `#5c1f1e` on the ancestor figures' collar band, terracotta `#b5532f` reserved. Only parts that were already red change. **Artistic interpretations.**
+- **Missing materials in the export:** both drums, one part of the Asantewa stool, the pedestals, the West platform and the painting panels. The loader shows these as white, fully metallic, fully rough (dull grey metal). Drums and stool get **interpreted** wood colours; pedestals matte warm white (see `pedestals` in the lighting config). Painting panels are unchanged.
+- **Needs Blender:** re-export the Asantewa stool with its wood texture; give the drums, pedestals and panels real materials; optionally a separate material slot for drum heads and the kora's soundboard.
 
 ## 5. Skybox and textures
 

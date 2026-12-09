@@ -18,6 +18,15 @@ import {
   setHighlight,
 } from "../exhibitRegistry";
 
+/**
+ * Development only: `/gallery?nohover` turns off hover highlights and labels,
+ * so screenshots show true materials. Ignored in production builds.
+ */
+const HOVER_DISABLED =
+  process.env.NODE_ENV !== "production" &&
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).has("nohover");
+
 /** Exhibits further away than this are not hovered or selected. */
 const EXHIBIT_REACH = 8;
 /** A press that moves further than this (px) is a drag to look, not a click. */
@@ -286,6 +295,16 @@ export function FirstPerson({
       pressedAt.current = { x: e.clientX, y: e.clientY };
       if (!walking || document.pointerLockElement === canvas || e.button !== 0)
         return;
+      // A press on an exhibit is a request to open it, not to capture the
+      // mouse: let the click that follows open the exhibit view.
+      const box = canvas.getBoundingClientRect();
+      const underPointer = pickExhibit(
+        new THREE.Vector2(
+          ((e.clientX - box.left) / box.width) * 2 - 1,
+          -((e.clientY - box.top) / box.height) * 2 + 1,
+        ),
+      );
+      if (underPointer && e.pointerType === "mouse") return;
       if (
         !dragLookOnly &&
         e.pointerType === "mouse" &&
@@ -411,7 +430,7 @@ export function FirstPerson({
     // Hover: the mouse position while it is over the canvas, otherwise the
     // centre of the view (keyboard walking, touch and mouse lock).
     hoverElapsed.current += delta;
-    if (walking && hoverElapsed.current > 0.1) {
+    if (walking && !HOVER_DISABLED && hoverElapsed.current > 0.1) {
       hoverElapsed.current = 0;
       rememberViewpoint(camera.position);
       const recent =

@@ -76,11 +76,10 @@ The hosting account and who can upload to it: **To be confirmed.**
 
 After loading, `GalleryModel` changes a **clone** of the model; the original file is never modified:
 
-- **Removes embedded preview objects** that the standalone exhibit files replace. The name list is the regular expression in `GalleryModel`, e.g. `golden_stool`, `kora`, `Oware_board`, `Cube001`.
-- **Multiplies every exported light's intensity by 0.002.** The Blender values were far too bright for the web preview. This is a visual adjustment, not a calibrated lighting setup.
 - **Clones materials and enables shadows**, except for transparent (transmission) glass.
+- **Calibrates the imported lighting** with `prepareImportedLighting` (`src/components/three/lighting/GalleryLighting.tsx`): one scale for all Blender lights, re-attached spot targets, each track spot aimed at a painting, and simple glass instead of refractive glass.
 
-The scene also adds its own ambient, hemisphere and one shadow-casting directional light.
+The website's own lights (`GalleryLighting`) are a soft hemisphere fill, one skylight "sun" (the only shadow caster), three painting spots and three exhibit spots. `FloorFinish` adds contact shadows and floor pools; it sits outside the room group, so collision and exhibit picking ignore it. Every value is in `src/components/three/lighting/lightingConfig.ts`; see [Gallery lighting](design-and-animation.md#5-gallery-lighting).
 
 ### Exhibits
 

@@ -1,0 +1,160 @@
+import { paintings } from "./galleryExhibits";
+
+/**
+ * Every exhibit a visitor can open in the gallery.
+ *
+ * Rules for this file:
+ * - Only record what the team has written or verified. Leave a field out
+ *   rather than guessing; the exhibit view hides fields that are missing.
+ * - `historyFile` names a text file in public/arts-history/ (title on the
+ *   first line, then one paragraph per line). It is loaded when the exhibit
+ *   is opened.
+ * - `audio` is optional. Without it the view shows "Audio guide coming soon".
+ */
+export type ExhibitAudio = {
+  src: string;
+  transcript: string;
+  credit?: string;
+};
+
+export type Exhibit = {
+  id: string;
+  kind: "painting" | "artifact";
+  title: string;
+  /** Painting image, or a static render of an artifact (3D fallback). */
+  image?: string;
+  imageAlt?: string;
+  /** Artifacts: matches object names in the hosted gallery model. */
+  node?: RegExp;
+  historyFile?: string;
+  origin?: string;
+  period?: string;
+  audio?: ExhibitAudio;
+  credits: { label: string; value: string; pending?: boolean }[];
+};
+
+const historyFiles = [
+  "african-mask",
+  "battle-of-adwa-1896",
+  "benin-brass-plaque",
+  "cave-painting-from-tassili-najjer",
+  "dr-kwame-nkrumah",
+  "great-mosque-of-timbuktu",
+  "great-pyramid-of-giza",
+  "kuba-cloth-textile",
+  "lalibela-rock-hewn-churches",
+  "maasai-warriors",
+  "mansa-musa",
+  "ndebele-painted-houses",
+  "nelson-mandela",
+  "portrait-of-queen-nzinga",
+  "slave-trade-memorial",
+];
+
+// Titles as written in the team's arts-history files.
+const historyTitles = [
+  "African Mask",
+  "Battle of Adwa (1896)",
+  "Benin Brass Plaque",
+  "Cave Painting from Tassili n'Ajjer",
+  "Dr Kwame Nkrumah",
+  "Great Mosque of Timbuktu",
+  "Great Pyramid of Giza",
+  "Kuba Cloth Textile",
+  "Lalibela Rock-Hewn Churches",
+  "Maasai Warriors",
+  "Mansa Musa",
+  "Ndebele Painted Houses",
+  "Nelson Mandela",
+  "Portrait of Queen Nzinga",
+  "Slave Trade Memorial",
+];
+
+const paintingExhibits: Exhibit[] = paintings.map((painting, index) => ({
+  id: painting.id,
+  kind: "painting",
+  title: historyTitles[index] ?? painting.title,
+  image: painting.image,
+  imageAlt: historyTitles[index] ?? painting.title,
+  historyFile: historyFiles[index],
+  credits: [
+    {
+      label: "Image",
+      value: "Uploaded by the project team. Original artist, date and licence are not yet recorded.",
+      pending: true,
+    },
+    {
+      label: "Text",
+      value: "AZANIA team research (arts-history). Sources are not yet listed.",
+      pending: true,
+    },
+  ],
+}));
+
+const modelCredit = {
+  label: "3D model",
+  value: "AZANIA project team, from the gallery model.",
+};
+const sourcesPending = {
+  label: "Historical sources",
+  value: "None recorded yet.",
+  pending: true,
+};
+
+/** Artifacts embedded in the hosted gallery model (object names verified 8 Dec 2026). */
+const artifactExhibits: Exhibit[] = [
+  ["golden-stool", "Golden stool", /^golden_stool$/, "/images/artifacts/golden-stool.jpg"],
+  ["asantewaa-stool", "Asantewaa stool", /^ex1_asantewa_stool$/],
+  ["kora", "Kora", /^kora$/, "/images/artifacts/kora.jpg"],
+  ["akuaba-doll", "Akuaba doll", /^akuaba_doll\d*$/, "/images/artifacts/akuaba.jpg"],
+  ["ancestor-figure", "Ancestor figure", /^ancestor_figyre\d*$/],
+  ["nkisi-figure", "Nkisi figure", /^nkisi\d*$/],
+  ["fontonfrom-drum", "Fontonfrom drum", /^drum_body\d*$/],
+  ["linguist-staff", "Linguist staff", /^staff_base\d*$/],
+  ["goldweights", "Goldweights", /^gold_weights$/],
+  ["oware-board", "Oware board", /^Oware_board$/],
+  ["zulu-pot", "Zulu ukhamba pot", /^zulu_pot$/],
+  ["kuduo", "Kuduo", /^kuduo_body$/],
+  ["portrait-bust", "Portrait bust", /^African_bust$/, "/images/exhibit-portrait.jpg"],
+].map(([id, title, node, image]) => ({
+  id: id as string,
+  kind: "artifact" as const,
+  title: title as string,
+  node: node as RegExp,
+  image: image as string | undefined,
+  imageAlt: image ? `${title}, rendered from the gallery model` : undefined,
+  credits: [modelCredit, sourcesPending],
+}));
+
+export const exhibits: Exhibit[] = [...paintingExhibits, ...artifactExhibits];
+
+export function findExhibit(id: string) {
+  return exhibits.find((item) => item.id === id);
+}
+
+/** Parsed text of an arts-history file. */
+export type ExhibitText = { title: string; paragraphs: string[] };
+
+const textCache = new Map<string, Promise<ExhibitText>>();
+
+export function loadExhibitText(file: string): Promise<ExhibitText> {
+  let pending = textCache.get(file);
+  if (!pending) {
+    pending = fetch(`/arts-history/${file}.txt`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.text();
+      })
+      .then((raw) => {
+        const lines = raw
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+        return { title: lines[0] ?? "", paragraphs: lines.slice(1) };
+      });
+    // A failed request is not cached, so "Try again" can refetch it.
+    pending.catch(() => textCache.delete(file));
+    textCache.set(file, pending);
+  }
+  return pending;
+}

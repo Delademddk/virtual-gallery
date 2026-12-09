@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -16,22 +17,33 @@ import type { TourStop, TravelRequest } from "./controls/tourStops";
 import GalleryEnvironment from "./GalleryEnvironment";
 import GalleryExhibits from "./GalleryExhibits";
 import { FirstPerson, type NavigationInput } from "./controls/FirstPerson";
+import GalleryLighting, {
+  FloorFinish,
+  prepareImportedLighting,
+} from "./lighting/GalleryLighting";
+import { applyArtifactFinishes } from "./materials/artifactFinishes";
+import { applyColourPools } from "./lighting/colourPools";
+import {
+  GALLERY_LIGHTING,
+  detectLightingQuality,
+  type LightingQuality,
+} from "./lighting/lightingConfig";
 import { studies } from "@/src/data/studies";
 
 export const galleryView: [number, number, number] = [2.7, 2.8, 6.6];
 export const galleryTarget: [number, number, number] = [-1.5, 2, -3];
 
-function GalleryModel({ source }: { source: string }) {
+function GalleryModel({
+  source,
+  quality,
+}: {
+  source: string;
+  quality: LightingQuality;
+}) {
   const { scene } = useLoader(GLTFLoader, source);
   const model = useMemo(() => {
     const clone = scene.clone(true);
     clone.traverse((node) => {
-      if (node instanceof THREE.Light) {
-        // Blender's exported candela values overwhelm the existing web daylight.
-        // Tune the preview clone only; retain the original GLB for team review.
-        node.intensity *= 0.002;
-        node.userData.azaniaBaseIntensity = node.intensity;
-      }
       if (!(node instanceof THREE.Mesh)) return;
       // Clone materials so the homepage fade cannot mutate the loader cache.
       const cloneMaterial = (material: THREE.Material) => material.clone();
@@ -48,8 +60,14 @@ function GalleryModel({ source }: { source: string }) {
       );
       node.receiveShadow = true;
     });
+    // Blender lights and glass, calibrated in lighting/galleryLighting.ts.
+    prepareImportedLighting(clone, quality);
+    // Wood, clay and metal surface detail (materials/artifactFinishes.ts).
+    applyArtifactFinishes(clone);
+    // Pedestal paint and coloured pools of light (lighting/colourPools.ts).
+    applyColourPools(clone);
     return clone;
-  }, [scene]);
+  }, [scene, quality]);
   useEffect(
     () => () => {
       model.traverse((node) => {
@@ -105,14 +123,16 @@ export function SceneContents({
   source,
   onSelect,
   intro = false,
+  quality = "desktop",
 }: {
   source: string;
   onSelect?: (index: number) => void;
   intro?: boolean;
+  quality?: LightingQuality;
 }) {
   return (
     <>
-      <GalleryModel source={source} />
+      <GalleryModel source={source} quality={quality} />
       {intro ? (
         <>
           <FramedStudy
@@ -235,14 +255,25 @@ export default function GalleryScene({
   onPosition?: (position: [number, number, number]) => void;
 }) {
   const world = useRef<THREE.Group>(null);
+  // Chosen once per visit so lights and shaders never change mid-walk.
+  const [quality] = useState(detectLightingQuality);
   return (
     <SceneBoundary onFailure={onFailure}>
       <Canvas
         shadows="percentage"
-        dpr={[1, 1.5]}
+        dpr={GALLERY_LIGHTING.quality[quality].dpr}
         frameloop={active ? "always" : "demand"}
         camera={{ position: galleryView, fov: 65, near: 0.1, far: 80 }}
-        gl={{ antialias: true, alpha: false }}
+        gl={{
+          antialias: true,
+          alpha: false,
+          toneMapping: THREE.NeutralToneMapping,
+          toneMappingExposure: GALLERY_LIGHTING.exposure,
+        }}
+        // The canvas is opaque and the panorama always covers it, so clearing
+        // to transparent changes nothing on screen; it lets offscreen passes
+        // (the contact shadows) start from "no shadow" instead of black.
+        onCreated={({ gl }) => gl.setClearAlpha(0)}
         fallback={
           <div>
             <p>AZANIA 3D room preview.</p>
@@ -254,24 +285,15 @@ export default function GalleryScene({
       >
         <color attach="background" args={["#e6e5df"]} />
         <GalleryEnvironment />
-        <ambientLight intensity={1.3} />
-        <hemisphereLight args={["#fffef6", "#98968b", 1.6]} />
-        <directionalLight
-          position={[-3, 8, 3]}
-          intensity={3}
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-          shadow-camera-left={-12}
-          shadow-camera-right={12}
-          shadow-camera-top={10}
-          shadow-camera-bottom={-10}
-          shadow-bias={-0.001}
-        />
+        <GalleryLighting quality={quality} />
         <Suspense fallback={null}>
           <group ref={world}>
             {/* Exhibit selection is handled by FirstPerson (onSelect below). */}
-            <SceneContents source={source} />
+            <SceneContents source={source} quality={quality} />
           </group>
+          {/* Contact shadows and floor accents; outside the room group so
+              collision and exhibit picking never see them. */}
+          <FloorFinish quality={quality} />
           {interactive && input && onPause ? (
             <FirstPerson
               world={world}

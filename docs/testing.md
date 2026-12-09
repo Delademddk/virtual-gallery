@@ -139,3 +139,7 @@ Record results in `docs/qa/` with the date, device, browser and what passed or f
 - **Earlier evidence** (collision checks against the full model, tour completion, map thumbnails): see the [archived integration log](archive/integration-log-2026-11-to-12.md).
 
 **Note for automated testing:** headless Chrome renders the 3D gallery with software graphics at roughly 1 frame per second. CSS animations in `/gallery` can therefore look frozen in automated screenshots. This is a test-environment limit; check animations on real hardware.
+
+## Visual review without hover highlights
+
+In development, open `/gallery?nohover` to turn off the hover highlight and label (for screenshots of materials and lighting). Production builds ignore the flag. With it, Enter does not open the centred exhibit; use a click or **Exhibits**.
