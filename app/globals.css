@@ -1070,10 +1070,26 @@ img {
     transparent 65%
   );
 }
-.cinematic-canvas > img {
+.cinematic-canvas > img,
+.cinematic-canvas > picture > img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.cinematic-canvas > picture {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+/* Keep the western display (right of centre in the render) in frame when a
+   tall viewport crops the sides; the headline covers the left. */
+.cinematic-canvas > picture > img {
+  object-position: 70% 50%;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .cinematic-canvas > picture > img {
+    object-position: 50% 50%;
+  }
 }
 .cinematic-grain {
   position: absolute;
@@ -3159,7 +3175,8 @@ img {
     transform: none;
   }
 }
-.flow-hero .cinematic-canvas > img {
+.flow-hero .cinematic-canvas > img,
+.flow-hero .cinematic-canvas > picture > img {
   transform: translate3d(0, calc(var(--hero-exit) * 4%), 0)
     scale(calc(1 + var(--hero-exit) * 0.03));
 }
@@ -3809,6 +3826,21 @@ img {
       rgba(246, 240, 228, 0.4) 48%,
       transparent 68%
     );
+}
+/* Upright phones stack the copy above the render: shade only behind the copy
+   and the footer links, so the display below stays at full colour. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .cinematic-gallery .cinematic-stage::after {
+    background:
+      linear-gradient(0deg, rgba(246, 240, 228, 0.92), transparent 20%),
+      linear-gradient(
+        180deg,
+        rgba(246, 240, 228, 0.9) 0%,
+        rgba(246, 240, 228, 0.78) 30%,
+        rgba(246, 240, 228, 0.35) 42%,
+        transparent 52%
+      );
+  }
 }
 .cinematic-gallery .cinematic-overline {
   display: inline-block;
@@ -5173,6 +5205,12 @@ img {
 .exhibit-transcript p {
   font-size: 16px;
   line-height: 1.7;
+}
+.exhibit-transcript--pending {
+  padding-top: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
 }
 .exhibit-credits dl {
   padding-bottom: 16px;

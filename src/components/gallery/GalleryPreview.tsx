@@ -28,6 +28,7 @@ import TouchMovement from "./TouchMovement";
 import type { NavigationInput } from "../three/controls/FirstPerson";
 import { findExhibit } from "@/src/data/exhibits";
 import ExhibitView from "./ExhibitView";
+import { forgetNarrationMusic } from "./AudioGuide";
 import { LOCAL_ASSETS } from "@/lib/assets";
 import {
   reportGalleryAssetParseFailure,
@@ -202,6 +203,7 @@ export default function GalleryPreview() {
   const pause = useCallback(() => {
     setWalking(false);
     setTourPlaying(false);
+    forgetNarrationMusic();
     galleryMusic.current?.pause();
   }, []);
   const playGalleryMusic = useCallback(() => {

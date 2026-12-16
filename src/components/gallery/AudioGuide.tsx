@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Headphones, Pause, Play, RotateCcw } from "lucide-react";
 import type { ExhibitAudio } from "@/src/data/exhibits";
 
@@ -23,6 +23,22 @@ export function AudioComingSoon() {
 }
 
 /**
+ * The narration that is playing, if any. Only one may play at a time; starting
+ * another pauses this one.
+ */
+let activeNarration: HTMLAudioElement | null = null;
+/** Whether gallery music was playing when narration paused it. */
+let musicWasPlaying = false;
+
+/**
+ * Call when the gallery itself pauses its music, so a narration that ends or
+ * closes afterwards does not start the music again.
+ */
+export function forgetNarrationMusic() {
+  musicWasPlaying = false;
+}
+
+/**
  * Narration for one exhibit. Nothing loads or plays until the visitor presses
  * Play. Gallery music pauses while the narration plays and resumes afterwards
  * if it was playing before. Unmounting (closing the view or changing exhibit)
@@ -36,42 +52,51 @@ export default function AudioGuide({
   music: RefObject<HTMLAudioElement | null>;
 }) {
   const player = useRef<HTMLAudioElement>(null);
-  const musicWasPlaying = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
 
-  const restoreMusic = () => {
-    if (!musicWasPlaying.current) return;
-    musicWasPlaying.current = false;
+  const restoreMusic = useCallback(() => {
+    if (!musicWasPlaying) return;
+    // Another narration has taken over and keeps the music paused.
+    if (activeNarration && activeNarration !== player.current && !activeNarration.paused) return;
+    musicWasPlaying = false;
     void music.current?.play().catch(() => undefined);
-  };
+  }, [music]);
 
   useEffect(() => {
     const element = player.current;
     return () => {
-      element?.pause();
-      if (musicWasPlaying.current) {
-        musicWasPlaying.current = false;
-        void music.current?.play().catch(() => undefined);
-      }
+      if (!element) return;
+      // Only pause: React may run this cleanup and then re-mount the same
+      // element (Strict Mode, preserved state), so the source must stay.
+      element.pause();
+      if (activeNarration === element) activeNarration = null;
+      restoreMusic();
     };
-  }, [music]);
+  }, [restoreMusic]);
 
   const play = async () => {
     const element = player.current;
     if (!element) return;
+    if (activeNarration && activeNarration !== element) activeNarration.pause();
+    activeNarration = element;
     const background = music.current;
     if (background && !background.paused) {
-      musicWasPlaying.current = true;
+      musicWasPlaying = true;
       background.pause();
     }
-    if (element.readyState < 2) setStatus("loading");
+    // After a failed load the element stays in its error state until reloaded.
+    if (element.error) element.load();
+    if (element.readyState < 3) setStatus("loading");
     try {
       await element.play();
-    } catch {
+    } catch (error) {
+      // Pausing before playback started is not a failure.
+      if (error instanceof DOMException && error.name === "AbortError") return;
       setStatus("error");
+      setPlaying(false);
       restoreMusic();
     }
   };
@@ -84,6 +109,8 @@ export default function AudioGuide({
         preload="none"
         onPlay={() => setPlaying(true)}
         onPlaying={() => setStatus("idle")}
+        onWaiting={() => setStatus("loading")}
+        onCanPlay={() => setStatus((current) => (current === "loading" ? "idle" : current))}
         onPause={() => {
           setPlaying(false);
           restoreMusic();
@@ -94,6 +121,10 @@ export default function AudioGuide({
         }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onDurationChange={(e) => {
+          const value = e.currentTarget.duration;
+          if (Number.isFinite(value)) setDuration(value);
+        }}
         onError={() => {
           setStatus("error");
           setPlaying(false);
@@ -134,7 +165,9 @@ export default function AudioGuide({
           className="exhibit-audio__replay"
           aria-label="Replay from the beginning"
           onClick={() => {
-            if (player.current) player.current.currentTime = 0;
+            const element = player.current;
+            if (element && element.readyState > 0) element.currentTime = 0;
+            setTime(0);
             void play();
           }}
         >
@@ -148,11 +181,18 @@ export default function AudioGuide({
             ? "The audio guide couldn’t play. Please try again."
             : ""}
       </p>
-      <details className="exhibit-transcript">
-        <summary>Read the transcript</summary>
-        <p>{audio.transcript}</p>
-        {audio.credit && <p className="exhibit-credit-line">{audio.credit}</p>}
-      </details>
+      {audio.transcript ? (
+        <details className="exhibit-transcript">
+          <summary>Read the transcript</summary>
+          <p>{audio.transcript}</p>
+          {audio.credit && <p className="exhibit-credit-line">{audio.credit}</p>}
+        </details>
+      ) : (
+        <p className="exhibit-transcript exhibit-transcript--pending">
+          Transcript coming soon.
+          {audio.credit && <span className="exhibit-credit-line"> {audio.credit}</span>}
+        </p>
+      )}
     </div>
   );
 }

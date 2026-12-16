@@ -11,10 +11,11 @@ import { paintings } from "./galleryExhibits";
  *   first line, then one paragraph per line). It is loaded when the exhibit
  *   is opened.
  * - `audio` is optional. Without it the view shows "Audio guide coming soon".
+ *   Add `transcript` only when the team has supplied one for that recording.
  */
 export type ExhibitAudio = {
   src: string;
-  transcript: string;
+  transcript?: string;
   credit?: string;
 };
 
@@ -71,8 +72,39 @@ const historyTitles = [
   "Slave Trade Memorial",
 ];
 
+/**
+ * Narrations from the Lois-Member-8 branch, in public/audio/narration/.
+ * Keyed by exhibit id; each file is named after that exhibit's history file,
+ * and a recording is only attached when the two still agree.
+ * No transcripts have been supplied yet.
+ */
+const narrations: Record<string, string> = {
+  "painting-1": "african-mask",
+  "painting-3": "benin-brass-plaque",
+  "painting-5": "dr-kwame-nkrumah",
+  "painting-7": "great-pyramid-of-giza",
+  "painting-9": "lalibela-rock-hewn-churches",
+  "painting-11": "mansa-musa",
+  "painting-13": "nelson-mandela",
+  "painting-15": "slave-trade-memorial",
+};
+const narrationCredit = "Recording supplied by the AZANIA team. Narrator not yet credited.";
+
+function narrationFor(id: string, historyFile: string | undefined): ExhibitAudio | undefined {
+  const file = narrations[id];
+  if (!file) return undefined;
+  if (file !== historyFile) {
+    if (process.env.NODE_ENV !== "production") {
+      console.error(`Narration "${file}" no longer matches exhibit ${id} (${historyFile}); not attached.`);
+    }
+    return undefined;
+  }
+  return { src: versioned(`/audio/narration/${file}.m4a`), credit: narrationCredit };
+}
+
 const paintingExhibits: Exhibit[] = paintings.map((painting, index) => ({
   id: painting.id,
+  audio: narrationFor(painting.id, historyFiles[index]),
   kind: "painting",
   title: historyTitles[index] ?? painting.title,
   image: painting.image,
