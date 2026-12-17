@@ -1,18 +1,21 @@
 # Testing
 
-How to check AZANIA before submitting a change. Commands were verified on 8 December 2026.
+How to check AZANIA before submitting a change. Commands were verified on 17 December 2026 with Node 22. GitHub Actions runs the automated checks on every pull request: see [ci-cd.md](ci-cd.md).
 
 ## Automated checks
 
-| Command | What it checks | Status (8 Dec 2026) |
+| Command | What it checks | Status (17 Dec 2026) |
 | --- | --- | --- |
 | `npm run build` | Production build and TypeScript | Passes |
-| `npx tsc --noEmit -p .` | TypeScript only (faster) | Passes |
-| `npx oxlint app src` | Lint | Passes, 0 warnings |
+| `npm run typecheck` | TypeScript only (faster) | Passes |
+| `npm run lint:oxlint` | Lint (`app`, `src`, `scripts`, `tests`) | Passes, 0 warnings |
+| `npm run check:asset-versions` | `src/lib/assetVersions.generated.ts` is committed and current | Passes |
+| `npm run check:hosted-assets` | The hosted model is online, is the recorded upload (size, ETag), is readable cross-origin and is glTF 2; downloads about 1 KB | Passes |
+| `npm run test:browser` | Browser tests: audio guides and onboarding, desktop and phone (needs a running build; see [ci-cd.md](ci-cd.md#running-the-checks-locally)) | Passes with GPU rendering; with software rendering (CI) the 10 camera-movement checks are skipped |
 | `npm run lint` | ESLint | **Fails to start:** `eslint.config.mjs` imports `eslint-config-next/core-web-vitals`, which the installed `eslint-config-next@15` does not provide. To be fixed by the team. |
-| `node --test tests/` | 9 collision and route tests in `tests/navigation.test.mjs` | Passes on Node 25 and 26. **Fails on Node 20** with `ERR_UNKNOWN_FILE_EXTENSION ".ts"`, because the tests import TypeScript files directly. Use Node 22.18 or newer. |
+| `npm test` | 20 unit tests: collision and routes (`tests/navigation.test.mjs`) and the model cache (`tests/galleryAssetManager.test.mjs`) | Passes on Node 22. **Fails on Node 20** with `ERR_UNKNOWN_FILE_EXTENSION ".ts"`, because the tests import TypeScript files directly. Use Node 22.18 or newer (`.nvmrc`). |
 
-There are no automated browser, visual or accessibility tests yet.
+There are no automated visual or accessibility tests yet.
 
 The navigation tests cover:
 - a thin wall blocking from both sides without tunnelling;

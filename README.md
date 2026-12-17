@@ -22,7 +22,7 @@ No animation library, backend, database or analytics is used.
 
 ## Getting started
 
-**Requirements:** Node.js **20.9 or newer** to run the site (Next.js 16 requirement). The navigation tests need a newer Node; see [Testing](docs/testing.md#automated-checks).
+**Requirements:** Node.js **22** (`.nvmrc`; run `nvm use`). The site itself runs on 20.9+ (Next.js 16), but the unit tests need 22.18+, and CI uses 22.
 
 ```bash
 npm ci          # install exact dependency versions from package-lock.json
@@ -32,17 +32,23 @@ npm run dev     # start the development server at http://localhost:3000
 Other commands:
 
 ```bash
-npm run build                    # production build, includes TypeScript checking (verified 8 Dec 2026)
+npm run build                    # production build, includes TypeScript checking
 npm run start                    # serve the production build after `npm run build`
-node --test tests/               # 9 collision/route tests; needs Node 22.18+ (verified on Node 25 and 26, fails on Node 20)
-npx oxlint app src               # lint (see note below; verified 8 Dec 2026)
+npm run typecheck                # TypeScript only
+npm run lint:oxlint              # lint (see note below)
+npm test                         # unit tests: collision, tour routes, model cache (Node 22.18+)
+npm run check:asset-versions     # the generated asset-version file is current
+npm run check:hosted-assets      # the hosted 3D model is online and is the expected upload
+npm run test:browser             # browser tests against a running build (see docs/ci-cd.md)
 ```
 
-> `npm run lint` currently **fails**: `eslint.config.mjs` imports a path that the installed `eslint-config-next@15` does not provide (the project uses Next.js 16). Use `npx oxlint app src` until this is fixed.
+> `npm run lint` currently **fails**: `eslint.config.mjs` imports a path that the installed `eslint-config-next@15` does not provide (the project uses Next.js 16). Use `npm run lint:oxlint` until this is fixed.
+
+GitHub Actions runs these checks on every pull request into `development` or `main`: see [docs/ci-cd.md](docs/ci-cd.md).
 
 ### Environment variables
 
-**None are required.** The code does not read any `process.env` values. The hosted model URL is set in `src/lib/assets.ts`.
+**None are required.** The hosted model URL, size and ETag are recorded in `src/lib/hostedAssets.json`. `NEXT_PUBLIC_GALLERY_MODEL_URL` exists only for automated tests (a small fixture room) and must never be set for staging or production; see [docs/ci-cd.md](docs/ci-cd.md#environment-variables-and-secrets).
 
 ## What works today
 
@@ -70,7 +76,7 @@ Known limitations:
 - Exhibit names follow the team's filenames. **Historical descriptions, attribution and image rights have not been verified.** No cultural provenance has been inferred.
 - The gallery model is **68 MB** and is downloaded from a hosted server, then kept in the browser's Cache Storage for seven days (see [docs/gallery-asset-cache.md](docs/gallery-asset-cache.md)). There is no local fallback: if the download fails, the gallery shows an error with Try again.
 - Layout has been tested in browser viewports only. **Physical phone and tablet testing is still outstanding.**
-- Deployment: **To be confirmed.** There is no deployment configuration in the repository.
+- Deployment: **To be confirmed.** CI is set up; no hosting provider is connected yet. The remaining setup is listed in [docs/ci-cd.md](docs/ci-cd.md#manual-setup-checklist).
 - Project licence: **To be confirmed.** There is no `LICENSE` file.
 
 ## Folder structure

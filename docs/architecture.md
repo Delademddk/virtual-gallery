@@ -58,11 +58,11 @@ GalleryScene (Canvas, lights, Suspense, error boundary)
 
 ### Room model: application-wide preload and persistent cache
 
-URLs are defined in `src/lib/assets.ts`:
+URLs are defined in `src/lib/assets.ts`; hosted files are recorded with their size and ETag in `src/lib/hostedAssets.json` (checked by `npm run check:hosted-assets`, see [ci-cd.md](ci-cd.md#3d-asset-delivery)):
 
 | Constant | Value | Notes |
 | --- | --- | --- |
-| `ASSETS.gallery` | `https://assets.randgfoods.com/models/gallery/Virtual_Gallery_Final.glb` | The single authorized hosted room model (68,445,992 bytes) |
+| `ASSETS.gallery` | `https://assets.randgfoods.com/models/gallery/Virtual_Gallery_Final.glb` (from `hostedAssets.json`) | The single authorized hosted room model (68,445,992 bytes). Automated tests build with `NEXT_PUBLIC_GALLERY_MODEL_URL=/models/gallery.glb` instead (a 219 KB fixture); never set it for a deployment |
 
 `GalleryAssetPreloader` starts the download from the root layout, regardless of the
 current route. `GalleryAssetManager` deduplicates concurrent consumers, streams byte

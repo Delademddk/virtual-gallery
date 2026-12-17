@@ -88,7 +88,7 @@ Searched for a kora or other Mande instrumental for Mansa Musa (Freesound, Wikim
 Since 8 December 2026 the artifacts are part of the hosted room model (`ASSETS.gallery`), not separate files placed by code. The site does not load standalone artifact GLBs.
 
 1. Add the object to the Blender gallery source with a clear, stable object name, e.g. `my_object`. Keep the established object names and transforms.
-2. Publish a new versioned combined gallery GLB and update `ASSETS.gallery` (see [section 4](#4-blender-export-rules)). Keep the existing file in use until the new hosted model is verified.
+2. Publish a new versioned combined gallery GLB and update `src/lib/hostedAssets.json` (see [section 4](#4-blender-export-rules) and [ci-cd.md](ci-cd.md#3d-asset-delivery)). Keep the existing file in use until the new hosted model is verified.
 3. To make it an exhibit visitors can open, add it to `artifactExhibits` in `src/data/exhibits.ts` with a regular expression matching its object name, e.g. `["my-object", "My object", /^my_object\d*$/]`. Three.js removes dots from names, so `my_object.001` becomes `my_object001`; `\d*` covers those parts.
 4. Optionally add a static render as the fourth value (`/images/...jpg`). It is the fallback when 3D cannot load, and adds a "Photo" toggle.
 5. Run the navigation tests and walk the room: the object should block movement, highlight on hover and open in the exhibit view, and spawn and tour routes should still work.
@@ -134,7 +134,7 @@ Real-world size of one unit (e.g. 1 unit = 1 metre): **To be confirmed** by the 
 
 - Export **glTF Binary (`.glb`)** with Blender's built-in glTF exporter, **+Y Up** (default), with normals, UVs and materials.
 - Apply transforms before export if an object appears rotated or scaled unexpectedly.
-- The hosted room was exported with Blender glTF exporter v5.2.41. To update the hosted room, upload the new file to the hosting bucket (**access details To be confirmed**) or change `ASSETS.gallery`. **Uploading a `.blend` does not update the website.**
+- The hosted room was exported with Blender glTF exporter v5.2.41. To update the hosted room, upload the new file under a new, versioned name to the hosting bucket (**access details To be confirmed**), then change `src/lib/hostedAssets.json` in a pull request ([ci-cd.md](ci-cd.md#3d-asset-delivery)). Never overwrite the published file. **Uploading a `.blend` does not update the website.**
 - Keep files small. The room is already 68 MB. Prefer reasonable texture sizes, and test load time on a phone.
 - Lights: export with **Punctual Lights** enabled. Point and spot lights come through; area lights do not exist in glTF and are dropped. The browser multiplies every Blender light by one factor (`blender.intensityScale` in `src/components/three/lighting/lightingConfig.ts`), so keep relative strengths in Blender meaningful and tell the web team before changing them.
 - **Aim track spots at the artwork in Blender.** The current `Spot_Back_*` and `Spot_Front_*` point straight down at the floor; the website aims each one at a painting until a corrected export arrives (`blender.aims`, by light name — keep the names).

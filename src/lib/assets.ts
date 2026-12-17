@@ -1,10 +1,17 @@
 import { ASSET_VERSIONS } from "./assetVersions.generated";
+import hostedAssets from "./hostedAssets.json";
 
-export const ASSET_BASE_URL =
-  "https://assets.randgfoods.com";
-
+/**
+ * Large files kept on the external asset host (repository policy: they stay
+ * out of git). src/lib/hostedAssets.json records each URL with its exact size
+ * and ETag, so `npm run check:hosted-assets` can confirm the deployed code
+ * points at the intended upload. Publish a changed model under a new file
+ * name, never by overwriting (see docs/ci-cd.md#3d-asset-delivery).
+ */
 export const ASSETS = {
-  gallery: `${ASSET_BASE_URL}/models/gallery/Virtual_Gallery_Final.glb`,
+  // NEXT_PUBLIC_GALLERY_MODEL_URL is only for automated tests, which build
+  // with a small fixture room. Never set it for staging or production.
+  gallery: process.env.NEXT_PUBLIC_GALLERY_MODEL_URL || hostedAssets.gallery.url,
 };
 
 /**

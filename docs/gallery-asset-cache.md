@@ -94,8 +94,10 @@ To make it live (**not done: needs access to the asset host, To be confirmed**):
 2. Serve it with `Cache-Control: public, max-age=31536000, immutable`, and if
    possible gzip or Brotli for `model/gltf-binary` (13.7 MB → 7.8 MB with gzip).
    The current host sends no `Cache-Control` and no compression.
-3. Change `ASSETS.gallery` to the new URL. The old Cache Storage entry is removed
-   automatically on the next visit.
+3. Change `url`, `bytes` and `etag` in `src/lib/hostedAssets.json` (the source of
+   `ASSETS.gallery`) in a pull request; the Hosted assets workflow checks the upload.
+   The old Cache Storage entry is removed automatically on the next visit.
+   Full procedure and rollback: [ci-cd.md](ci-cd.md#3d-asset-delivery).
 
 Whether to commit the optimised file to git or keep it only on the host is a team
 decision (**To be confirmed**); CONTRIBUTING keeps very large models out of git.
