@@ -5443,3 +5443,335 @@ img {
     max-width: calc(45vw - 84px);
   }
 }
+
+/* ==========================================================================
+   Gallery onboarding and control modes
+   Welcome choices, the persistent mode hint, the compact controls panel and
+   the skippable feature guide.
+   ========================================================================== */
+.gallery-entry-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.gallery-enter-button--primary {
+  background: var(--ochre);
+  border-color: var(--ochre);
+  color: var(--ink);
+  font-weight: 700;
+}
+.gallery-enter-button--primary:hover:not(:disabled) {
+  background: #f5f5f0;
+  border-color: #f5f5f0;
+}
+.gallery-entry-note {
+  max-width: 34rem;
+  margin-top: 18px;
+  color: #b9bcb2;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.gallery-header .gallery-header__pause {
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 40px;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .gallery-header .gallery-header__pause {
+    min-width: 44px;
+    min-height: 40px;
+  }
+}
+.gallery-mode-hint {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 40px;
+  background: rgba(29, 27, 24, 0.88);
+  color: #f6f0e4;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+.gallery-mode-hint--touch {
+  bottom: auto;
+  top: 96px;
+  white-space: normal;
+  text-align: center;
+}
+.gallery-mode-hint kbd,
+.gallery-guide kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2em;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: 700 0.8125rem/1.2 var(--font-sans);
+}
+.gallery-walk-hint {
+  bottom: 64px;
+}
+.gallery-walk-hint > span + span {
+  margin-top: 6px;
+}
+
+/* Compact controls panel (Escape / Pause). */
+.gallery-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 96px 16px 24px;
+  overflow-y: auto;
+  background: rgba(9, 10, 9, 0.55);
+  animation: gallery-pause-arrive 200ms ease both;
+}
+.gallery-controls__card {
+  width: min(100%, 420px);
+  padding: 28px 28px 20px;
+  border-radius: 8px;
+  background: #121310f2;
+  color: #f5f5f0;
+  text-align: center;
+  box-shadow: 0 20px 60px #0006;
+}
+.gallery-controls h2 {
+  font-family: var(--font-azania), Georgia, serif;
+  font-size: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 10px 0 16px;
+}
+.gallery-controls__notice {
+  margin: -4px 0 16px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--ochre);
+  background: #ffffff10;
+  color: #ecebe4;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: left;
+}
+.gallery-controls__resume {
+  width: 100%;
+}
+.gallery-controls__mode {
+  margin: 10px 0 18px;
+  color: #b9bcb2;
+  font-size: 0.875rem;
+}
+.gallery-controls__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.gallery-controls__grid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border: 1px solid #ffffff38;
+  border-radius: 6px;
+  color: #f5f5f0;
+  font-size: 1rem;
+}
+.gallery-controls__grid button:hover:not(:disabled) {
+  background: #ffffff14;
+  border-color: #ffffff80;
+}
+.gallery-controls__grid button:disabled {
+  opacity: 0.45;
+}
+.gallery-controls .gallery-pause-secondary {
+  gap: 4px 20px;
+  margin-top: 18px;
+  padding-top: 12px;
+}
+.gallery-controls .gallery-pause-secondary button,
+.gallery-controls .gallery-pause-secondary a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.gallery-controls button:focus-visible,
+.gallery-controls a:focus-visible {
+  outline: 2px solid #f5f5f0;
+  outline-offset: 3px;
+}
+.gallery-help-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* Feature guide. */
+.gallery-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+.gallery-guide__scrim {
+  position: absolute;
+  inset: 0;
+}
+.gallery-guide__scrim--full {
+  background: rgba(9, 10, 9, 0.6);
+}
+.gallery-guide__spot {
+  position: fixed;
+  left: var(--spot-left);
+  top: var(--spot-top);
+  width: var(--spot-width);
+  height: var(--spot-height);
+  border-radius: 12px;
+  outline: 3px solid var(--ochre);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 200vmax rgba(9, 10, 9, 0.6);
+  pointer-events: none;
+  transition:
+    left 0.3s var(--ease-out),
+    top 0.3s var(--ease-out),
+    width 0.3s var(--ease-out),
+    height 0.3s var(--ease-out);
+}
+.gallery-guide__card {
+  position: fixed;
+  width: min(360px, calc(100vw - 32px));
+  padding: 20px 22px 18px;
+  border-radius: 8px;
+  background: var(--ivory);
+  color: var(--ink);
+  box-shadow: 0 18px 50px #0007;
+  animation: fade-in 0.2s ease both;
+}
+.gallery-guide__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gallery-guide__count {
+  color: var(--ochre-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gallery-guide__skip {
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-decoration: underline;
+}
+.gallery-guide h2 {
+  font-family: var(--font-azania), Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 4px 0 8px;
+}
+.gallery-guide p {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.gallery-guide__keys {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.gallery-guide__dots {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0 14px;
+}
+.gallery-guide__dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1d1b1833;
+}
+.gallery-guide__dots .is-current {
+  width: 22px;
+  border-radius: 4px;
+  background: var(--terracotta);
+}
+.gallery-guide__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.gallery-guide__back,
+.gallery-guide__next {
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 40px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.gallery-guide__back {
+  border: 1px solid #1d1b1866;
+}
+.gallery-guide__next {
+  background: var(--ink);
+  color: var(--ivory);
+}
+@media (hover: hover) {
+  .gallery-guide__next:hover {
+    background: var(--terracotta);
+  }
+}
+.gallery-guide button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-guide__spot,
+  .gallery-guide__card,
+  .gallery-controls {
+    transition: none;
+    animation: none;
+  }
+}
+/* The toolbar stays usable above the controls panel (cursor mode). */
+.gallery-header {
+  z-index: 3;
+}
+/* Phones: the toolbar keeps Map, Tour, Exhibits, Help and Pause in reach;
+   "Leave gallery" moves to the controls panel. */
+@media (max-width: 600px) {
+  .gallery-header .gallery-header__leave {
+    display: none;
+  }
+  .gallery-header > div {
+    gap: 4px;
+  }
+  .gallery-header .gallery-header__pause {
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 340px) {
+  .gallery-header {
+    padding-inline: 6px;
+  }
+  .gallery-header .small-logo {
+    font-size: 14px;
+  }
+}

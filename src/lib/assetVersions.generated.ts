@@ -48,5 +48,14 @@ export const ASSET_VERSIONS: Record<string, string> = {
   "/audio/narration/lalibela-rock-hewn-churches.m4a": "27a26d3e6d",
   "/audio/narration/mansa-musa.m4a": "ad7ab36f5e",
   "/audio/narration/nelson-mandela.m4a": "bc84645348",
-  "/audio/narration/slave-trade-memorial.m4a": "22386d3ba2"
+  "/audio/narration/slave-trade-memorial.m4a": "22386d3ba2",
+  "/audio/narration-levelled/african-mask.m4a": "3b13916dc2",
+  "/audio/narration-levelled/benin-brass-plaque.m4a": "5d524151ff",
+  "/audio/narration-levelled/dr-kwame-nkrumah.m4a": "ce647abbe3",
+  "/audio/narration-levelled/great-pyramid-of-giza.m4a": "bd87aa5fae",
+  "/audio/narration-levelled/lalibela-rock-hewn-churches.m4a": "1e68dc23c7",
+  "/audio/narration-levelled/mansa-musa.m4a": "13f932d132",
+  "/audio/narration-levelled/nelson-mandela.m4a": "5f0d1450ad",
+  "/audio/narration-levelled/slave-trade-memorial.m4a": "0c6058f499",
+  "/audio/narration-with-music/mansa-musa.m4a": "b0ca00b7b7"
 };

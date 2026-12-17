@@ -229,7 +229,6 @@ export default function GalleryScene({
   onSelect,
   onFailure,
   walking = false,
-  dragLookOnly = false,
   input,
   onPause,
   onPointerLockChange,
@@ -255,7 +254,6 @@ export default function GalleryScene({
   onExhibits?: (ids: string[]) => void;
   onFailure?: (error: unknown) => void;
   walking?: boolean;
-  dragLookOnly?: boolean;
   input?: RefObject<NavigationInput>;
   onPause?: () => void;
   onPointerLockChange?: (locked: boolean) => void;
@@ -313,7 +311,6 @@ export default function GalleryScene({
               world={world}
               input={input}
               walking={walking && active}
-              dragLookOnly={dragLookOnly}
               onPause={onPause}
               onPointerLockChange={onPointerLockChange}
               onPointerLockError={onPointerLockError}

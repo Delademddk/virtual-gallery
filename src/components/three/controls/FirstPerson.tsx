@@ -50,21 +50,10 @@ export type NavigationInput = {
   look: { x: number; y: number };
 };
 
-const FINE_POINTER_QUERY = "(pointer: fine)";
-const TOUCH_CONTROLS_QUERY = "(hover: none) and (pointer: coarse)";
-
-function prefersPointerLock() {
-  return (
-    matchMedia(FINE_POINTER_QUERY).matches &&
-    !matchMedia(TOUCH_CONTROLS_QUERY).matches
-  );
-}
-
 export function FirstPerson({
   world,
   input,
   walking,
-  dragLookOnly = false,
   onPause,
   onPointerLockChange,
   onPointerLockError,
@@ -83,7 +72,7 @@ export function FirstPerson({
   world: RefObject<THREE.Group | null>;
   input: RefObject<NavigationInput>;
   walking: boolean;
-  dragLookOnly?: boolean;
+  /** Escape, losing focus or losing pointer lock: the page shows its controls. */
   onPause: () => void;
   onPointerLockChange?: (locked: boolean) => void;
   onPointerLockError?: () => void;
@@ -237,7 +226,7 @@ export function FirstPerson({
     }
     canvas.setAttribute(
       "aria-label",
-      "First-person gallery. Use WASD or arrow keys to walk and move the mouse to look. Escape pauses.",
+      "First-person gallery. Use WASD or arrow keys to walk; move the mouse or drag to look. Escape shows the cursor and opens the controls.",
     );
     let pauseRequested = false;
     function clear() {
@@ -334,18 +323,8 @@ export function FirstPerson({
         ),
       );
       if (underPointer && e.pointerType === "mouse") return;
-      if (
-        !dragLookOnly &&
-        e.pointerType === "mouse" &&
-        prefersPointerLock() &&
-        canvas.requestPointerLock
-      ) {
-        void canvas.requestPointerLock().catch(() => {
-          onPointerLockError?.();
-          beginDragLook(e);
-        });
-        return;
-      }
+      // Pressing the scene never captures the mouse: mouse-look starts only
+      // from an explicit "Start / Resume exploring" action on the page.
       beginDragLook(e);
     }
     function mouseLook(e: MouseEvent) {
@@ -437,7 +416,6 @@ export function FirstPerson({
     gl,
     walking,
     touring,
-    dragLookOnly,
     input,
     onPause,
     onPointerLockChange,

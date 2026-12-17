@@ -73,7 +73,11 @@ const historyTitles = [
 ];
 
 /**
- * Narrations from the Lois-Member-8 branch, in public/audio/narration/.
+ * Narrations from the Lois-Member-8 branch. The originals are kept unchanged in
+ * public/audio/narration/; visitors hear the cleaned, evenly levelled copies in
+ * public/audio/narration-levelled/ (made by scripts/process-narration.mjs).
+ * Guides listed in `withMusic` play the approved mix with a music bed instead,
+ * from public/audio/narration-with-music/, and carry the music credit.
  * Keyed by exhibit id; each file is named after that exhibit's history file,
  * and a recording is only attached when the two still agree.
  * No transcripts have been supplied yet.
@@ -89,6 +93,9 @@ const narrations: Record<string, string> = {
   "painting-15": "slave-trade-memorial",
 };
 const narrationCredit = "Recording supplied by the AZANIA team. Narrator not yet credited.";
+const withMusic: Record<string, string> = {
+  "mansa-musa": "Music: “Evolving Drone” by indigo.cloud (Freesound), CC0.",
+};
 
 function narrationFor(id: string, historyFile: string | undefined): ExhibitAudio | undefined {
   const file = narrations[id];
@@ -99,7 +106,9 @@ function narrationFor(id: string, historyFile: string | undefined): ExhibitAudio
     }
     return undefined;
   }
-  return { src: versioned(`/audio/narration/${file}.m4a`), credit: narrationCredit };
+  const music = withMusic[file];
+  if (music) return { src: versioned(`/audio/narration-with-music/${file}.m4a`), credit: `${narrationCredit} ${music}` };
+  return { src: versioned(`/audio/narration-levelled/${file}.m4a`), credit: narrationCredit };
 }
 
 const paintingExhibits: Exhibit[] = paintings.map((painting, index) => ({
