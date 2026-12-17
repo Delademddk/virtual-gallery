@@ -43,21 +43,38 @@ export async function launch({ headless = true, extra = [] } = {}) {
     ...(software ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
     // GitHub's Ubuntu 24.04 runners block Chrome's user-namespace sandbox.
     ...(process.env.CI && process.platform === "linux" ? ["--no-sandbox"] : []),
+    // Report a mouse, as on a desktop. Headless Chrome on a machine without one
+    // (CI) reports "(pointer: none)", which hides the mouse-look options; the
+    // phone tests still switch to touch with Emulation.setTouchEmulationEnabled.
+    "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2",
     ...extra,
     "about:blank",
   ];
-  const proc = spawn(findChrome(), args, { stdio: "ignore" });
-
-  // Chrome writes the port it chose to DevToolsActivePort.
+  // Chrome writes the port it chose to DevToolsActivePort. The first start on a
+  // fresh CI runner can be slow, so wait up to a minute and try twice.
+  let proc;
   let port;
-  for (let i = 0; i < 150 && !port; i++) {
-    try {
-      port = Number(readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
-    } catch {
-      await sleep(100);
+  let stderr = "";
+  for (let attempt = 1; attempt <= 2 && !port; attempt++) {
+    stderr = "";
+    proc = spawn(findChrome(), args, { stdio: ["ignore", "ignore", "pipe"] });
+    proc.stderr.on("data", (chunk) => {
+      stderr = (stderr + chunk).slice(-4000);
+    });
+    for (let i = 0; i < 600 && !port && proc.exitCode === null; i++) {
+      try {
+        port = Number(readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
+      } catch {
+        await sleep(100);
+      }
+    }
+    if (!port) {
+      proc.kill();
+      await sleep(500);
+      console.log(`Chrome did not start (attempt ${attempt}, exit code ${proc.exitCode}).`);
     }
   }
-  if (!port) throw new Error("Chrome did not start.");
+  if (!port) throw new Error(`Chrome did not start. Last output:\n${stderr}`);
   let targets = [];
   for (let i = 0; i < 50; i++) {
     try {
@@ -151,9 +168,17 @@ export async function launch({ headless = true, extra = [] } = {}) {
       } catch {
         // already closed
       }
+      // Wait for Chrome to exit before deleting its profile (it keeps writing
+      // to it while shutting down), and never let cleanup fail a test run.
+      const exited = new Promise((resolve) => (proc.exitCode !== null ? resolve() : proc.once("exit", resolve)));
       proc.kill();
-      await sleep(300);
-      rmSync(profile, { recursive: true, force: true });
+      await Promise.race([exited, sleep(5000)]);
+      if (proc.exitCode === null) proc.kill("SIGKILL");
+      try {
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch (error) {
+        console.log(`Could not remove the temporary Chrome profile: ${error.message}`);
+      }
     },
   };
   return api;

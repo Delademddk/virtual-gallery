@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "lint:oxlint": "oxlint app src scripts tests",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "next typegen && tsc --noEmit -p .",
     "test": "node --test \"tests/*.test.mjs\"",
     "test:browser": "node tests/browser/run.mjs",
     "check:asset-versions": "node scripts/asset-versions.mjs --check",

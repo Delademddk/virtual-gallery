@@ -51,7 +51,7 @@ SHAs. A newer push to the same pull request or branch cancels the older run.
 2. `npm run check:asset-versions`: `src/lib/assetVersions.generated.ts` is committed and matches
    the files in `public/` (fails if you added or changed an image or recording without
    running `npm run dev` or `node scripts/asset-versions.mjs`).
-3. `npm run typecheck`
+3. `npm run typecheck`: generates the Next.js route types (`next typegen`), then runs TypeScript.
 4. `npm run lint:oxlint` (`npm run lint` uses ESLint, whose configuration is broken; see
    [testing.md](testing.md#automated-checks)).
 5. `npm test`: unit tests for collision, tour routes and the model cache (`tests/*.test.mjs`).

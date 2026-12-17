@@ -20,7 +20,11 @@ for (const name of wanted.length ? wanted : suites) {
       env: { ...process.env, MOBILE: mobile },
       timeout: 10 * 60 * 1000,
     });
-    if (run.status !== 0) failed.push(label);
+    if (run.status !== 0) {
+      // Say why when the suite printed no summary (killed or crashed).
+      if (run.error || run.signal) console.log(`${label} stopped: ${run.error?.message ?? run.signal}`);
+      failed.push(label);
+    }
   }
 }
 console.log(failed.length ? `\nFailed: ${failed.join(", ")}` : "\nAll browser suites passed.");

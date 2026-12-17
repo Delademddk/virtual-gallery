@@ -144,8 +144,10 @@ try {
   // Load error, then recovery.
   await b.send("Fetch.enable", { patterns: [{ urlPattern: "*benin-brass-plaque*" }] });
   let block = true;
+  let blocked = 0;
   b.on(async (m) => {
     if (m.method !== "Fetch.requestPaused") return;
+    if (block) blocked++;
     if (block) await b.send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "ConnectionFailed" });
     else await b.send("Fetch.continueRequest", { requestId: m.params.requestId });
   });
@@ -153,6 +155,13 @@ try {
   await b.waitFor(`!!document.querySelector('dialog[open] #exhibit-title')`, 10000);
   await goTo("Benin Brass Plaque");
   await realClick(play);
+  // A slow (software-rendered) page can miss a tap: if no download was even
+  // attempted, tap Play once more.
+  await b.waitFor(`!${audio}.paused`, 5000).catch(() => {});
+  if (blocked === 0 && (await b.eval(`${audio}.paused`))) {
+    console.log("Play tap not registered; tapping again");
+    await realClick(play);
+  }
   await b.waitFor(`/couldn’t play/.test(document.querySelector('dialog[open] .exhibit-audio__status').textContent)`, 25000).then(
     () => check("network failure shows the error message", true),
     () => check("network failure shows the error message", false, "no message"),
