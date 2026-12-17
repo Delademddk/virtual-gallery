@@ -25,8 +25,8 @@ const cards = [
   },
   {
     title: "The space",
-    image: "/images/gallery-entrance-current.jpg",
-    alt: "The AZANIA gallery entrance with exhibits and skylights",
+    image: "/images/hero/gallery-space-card.jpg",
+    alt: "Carved figures, drums and the golden stool on the western display of the AZANIA gallery",
     kind: "space",
   },
 ];

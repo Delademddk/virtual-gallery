@@ -4,7 +4,15 @@ import Link from "next/link";
 import { type CSSProperties } from "react";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { useScrollProgress } from "@/src/hooks/useScrollProgress";
+import { versioned } from "@/lib/assets";
 import PatternBand from "./PatternBand";
+
+/** Rendered from the live gallery model (western display, Dec 2026). */
+const hero = (name: string) => versioned(`/images/hero/gallery-${name}`);
+const wide = (ext: string) => `${hero(`wide-1600.${ext}`)} 1600w, ${hero(`wide-2560.${ext}`)} 2560w`;
+const tall = (ext: string) => `${hero(`tall-720.${ext}`)} 720w, ${hero(`tall-1080.${ext}`)} 1080w`;
+/** Phones held upright get a portrait render with the display below the text. */
+const PORTRAIT_PHONE = "(max-width: 600px) and (orientation: portrait)";
 
 export default function Intro() {
   const ref = useScrollProgress<HTMLElement>("hero");
@@ -25,11 +33,21 @@ export default function Intro() {
     >
       <div className="cinematic-stage">
         <div className="cinematic-canvas" aria-hidden="true">
-          <img
-            src="/images/gallery-entrance-current.jpg"
-            alt=""
-            fetchPriority="high"
-          />
+          <picture>
+            <source media={PORTRAIT_PHONE} type="image/avif" srcSet={tall("avif")} sizes="100vw" />
+            <source media={PORTRAIT_PHONE} srcSet={tall("jpg")} sizes="100vw" />
+            <source type="image/avif" srcSet={wide("avif")} sizes="100vw" />
+            <img
+              src={hero("wide-1600.jpg")}
+              srcSet={wide("jpg")}
+              sizes="100vw"
+              width={2560}
+              height={1440}
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+            />
+          </picture>
         </div>
         <div className="cinematic-grain" aria-hidden="true" />
         <span className="hero-weave" aria-hidden="true">

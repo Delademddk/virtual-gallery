@@ -3,6 +3,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { buildCollisionWorld } from "../collision/world";
+import { markGallery, timeGallery } from "@/lib/galleryTiming";
 import { createRoutePlanner } from "./routes";
 import {
   resolveTourStops,
@@ -18,6 +19,27 @@ import {
   setHighlight,
 } from "../exhibitRegistry";
 
+/**
+ * Development only: `/gallery?nohover` turns off hover highlights and labels,
+ * so screenshots show true materials. Ignored in production builds.
+ */
+/**
+ * Development only: `/gallery?view=x,y,z,lookX,lookY,lookZ` places the camera
+ * once the room is ready, for repeatable screenshots. Ignored in production.
+ */
+const DEV_VIEW: number[] | null = (() => {
+  if (process.env.NODE_ENV === "production" || typeof window === "undefined")
+    return null;
+  const raw = new URLSearchParams(window.location.search).get("view");
+  const values = raw?.split(",").map(Number) ?? [];
+  return values.length === 6 && values.every(Number.isFinite) ? values : null;
+})();
+
+const HOVER_DISABLED =
+  process.env.NODE_ENV !== "production" &&
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).has("nohover");
+
 /** Exhibits further away than this are not hovered or selected. */
 const EXHIBIT_REACH = 8;
 /** A press that moves further than this (px) is a drag to look, not a click. */
@@ -28,21 +50,10 @@ export type NavigationInput = {
   look: { x: number; y: number };
 };
 
-const FINE_POINTER_QUERY = "(pointer: fine)";
-const TOUCH_CONTROLS_QUERY = "(hover: none) and (pointer: coarse)";
-
-function prefersPointerLock() {
-  return (
-    matchMedia(FINE_POINTER_QUERY).matches &&
-    !matchMedia(TOUCH_CONTROLS_QUERY).matches
-  );
-}
-
 export function FirstPerson({
   world,
   input,
   walking,
-  dragLookOnly = false,
   onPause,
   onPointerLockChange,
   onPointerLockError,
@@ -61,7 +72,7 @@ export function FirstPerson({
   world: RefObject<THREE.Group | null>;
   input: RefObject<NavigationInput>;
   walking: boolean;
-  dragLookOnly?: boolean;
+  /** Escape, losing focus or losing pointer lock: the page shows its controls. */
   onPause: () => void;
   onPointerLockChange?: (locked: boolean) => void;
   onPointerLockError?: () => void;
@@ -121,20 +132,30 @@ export function FirstPerson({
 
   useEffect(() => {
     if (!world.current) return;
-    collision.current = buildCollisionWorld(world.current);
-    const startPosition = collision.current.findSpawn();
-    planner.current = createRoutePlanner(collision.current);
-    catalog.current = resolveTourStops(world.current, collision.current);
-    onExhibits?.(registerExhibits(world.current));
+    const room = world.current;
+    collision.current = timeGallery("collision", () => buildCollisionWorld(room));
+    const walls = collision.current;
+    planner.current = timeGallery("routes", () => createRoutePlanner(walls));
+    catalog.current = timeGallery("tour-stops", () => resolveTourStops(room, walls));
+    onExhibits?.(timeGallery("exhibits", () => registerExhibits(room)));
     try {
-      catalog.current = captureStopThumbnails(gl, scene, catalog.current);
+      const stops = catalog.current;
+      catalog.current = timeGallery("thumbnails", () =>
+        captureStopThumbnails(gl, scene, stops),
+      );
     } catch {
       /* Navigation still works when a device cannot capture thumbnails. */
     }
+    markGallery("walk-ready");
     onCatalog?.(catalog.current);
-    camera.position.copy(startPosition);
+    camera.position.copy(collision.current.findSpawn());
     orientation.current = { yaw: 0, pitch: 0 };
     camera.rotation.set(0, 0, 0, "YXZ");
+    if (DEV_VIEW) {
+      camera.position.set(DEV_VIEW[0], DEV_VIEW[1], DEV_VIEW[2]);
+      camera.lookAt(DEV_VIEW[3], DEV_VIEW[4], DEV_VIEW[5]);
+      syncOrientation();
+    }
     onPosition?.(camera.position.toArray() as [number, number, number]);
     onReady?.();
   }, [camera, world, gl, scene, onCatalog, onPosition, onReady, onExhibits]);
@@ -145,6 +166,11 @@ export function FirstPerson({
     camera.position.copy(collision.current.findSpawn());
     orientation.current = { yaw: 0, pitch: 0 };
     camera.rotation.set(0, 0, 0, "YXZ");
+    if (DEV_VIEW) {
+      camera.position.set(DEV_VIEW[0], DEV_VIEW[1], DEV_VIEW[2]);
+      camera.lookAt(DEV_VIEW[3], DEV_VIEW[4], DEV_VIEW[5]);
+      syncOrientation();
+    }
     onPosition?.(camera.position.toArray() as [number, number, number]);
   }, [camera, resetKey, onPosition]);
 
@@ -200,7 +226,7 @@ export function FirstPerson({
     }
     canvas.setAttribute(
       "aria-label",
-      "First-person gallery. Use WASD or arrow keys to walk and move the mouse to look. Escape pauses.",
+      "First-person gallery. Use WASD or arrow keys to walk; move the mouse or drag to look. Escape shows the cursor and opens the controls.",
     );
     let pauseRequested = false;
     function clear() {
@@ -287,18 +313,18 @@ export function FirstPerson({
       pressedAt.current = { x: e.clientX, y: e.clientY };
       if (!walking || document.pointerLockElement === canvas || e.button !== 0)
         return;
-      if (
-        !dragLookOnly &&
-        e.pointerType === "mouse" &&
-        prefersPointerLock() &&
-        canvas.requestPointerLock
-      ) {
-        void canvas.requestPointerLock().catch(() => {
-          onPointerLockError?.();
-          beginDragLook(e);
-        });
-        return;
-      }
+      // A press on an exhibit is a request to open it, not to capture the
+      // mouse: let the click that follows open the exhibit view.
+      const box = canvas.getBoundingClientRect();
+      const underPointer = pickExhibit(
+        new THREE.Vector2(
+          ((e.clientX - box.left) / box.width) * 2 - 1,
+          -((e.clientY - box.top) / box.height) * 2 + 1,
+        ),
+      );
+      if (underPointer && e.pointerType === "mouse") return;
+      // Pressing the scene never captures the mouse: mouse-look starts only
+      // from an explicit "Start / Resume exploring" action on the page.
       beginDragLook(e);
     }
     function mouseLook(e: MouseEvent) {
@@ -390,7 +416,6 @@ export function FirstPerson({
     gl,
     walking,
     touring,
-    dragLookOnly,
     input,
     onPause,
     onPointerLockChange,
@@ -412,7 +437,7 @@ export function FirstPerson({
     // Hover: the mouse position while it is over the canvas, otherwise the
     // centre of the view (keyboard walking, touch and mouse lock).
     hoverElapsed.current += delta;
-    if (walking && hoverElapsed.current > 0.1) {
+    if (walking && !HOVER_DISABLED && hoverElapsed.current > 0.1) {
       hoverElapsed.current = 0;
       rememberViewpoint(camera.position);
       const recent =

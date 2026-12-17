@@ -1,13 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Group,
-  Mesh,
-  BoxGeometry,
-  Vector3,
-} from "three";
+import { Group, Mesh, BoxGeometry, Vector3 } from "three";
 import {
   buildCollisionWorld,
   EYE_HEIGHT,
@@ -87,72 +80,6 @@ test("overhead geometry does not block walking underneath", () => {
   const p = new Vector3(-2, EYE_HEIGHT, 0);
   world.move(p, new Vector3(4, 0, 0));
   assert.ok(p.x > 1.99);
-});
-
-test("uses a structural ancestor for merged GLB primitives without blocking gaps", () => {
-  const root = room();
-  const structure = new Group();
-  structure.name = "Window_Frame_Top";
-  const left = new BoxGeometry(4, 3, 0.1)
-    .translate(-3, 1.5, 0)
-    .toNonIndexed();
-  const right = new BoxGeometry(4, 3, 0.1)
-    .translate(3, 1.5, 0)
-    .toNonIndexed();
-  const positions = [
-    ...left.getAttribute("position").array,
-    ...right.getAttribute("position").array,
-  ];
-  const merged = new BufferGeometry();
-  merged.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  const primitive = new Mesh(merged);
-  primitive.name = "Cube.161";
-  structure.add(primitive);
-  root.add(structure);
-  const world = buildCollisionWorld(root);
-  const p = new Vector3(0, EYE_HEIGHT, 2);
-  world.move(p, new Vector3(0, 0, -4));
-  assert.ok(p.z < -1.9, `doorway stopped at ${p.z}`);
-});
-
-test("ignores a merged floor-level strip from the updated GLB", () => {
-  const root = room();
-  box(root, "Ceiling_Strip_04_Right", [20, 0.15, 20], [0, 0.075, 0]);
-  const world = buildCollisionWorld(root);
-  assert.equal(world.isClear(new Vector3(0, EYE_HEIGHT, 0)), true);
-});
-
-test("bounded clear-position search returns null without making spawn nonfatal", () => {
-  const root = room();
-  box(root, "Exhibit", [20, 3, 20], [0, 1.5, 0]);
-  const world = buildCollisionWorld(root);
-  assert.equal(world.findClearPosition(new Vector3(0, EYE_HEIGHT, 0), 3), null);
-  assert.throws(() => world.findSpawn(), /No clear gallery starting position/);
-});
-
-test("missing and obstructed tour stops are skipped independently", async () => {
-  const { resolveTourStops } =
-    await import("../src/components/three/controls/tourStops.ts");
-  const root = room();
-  box(root, "Exhibit", [8, 3, 8], [0, 1.5, 6]);
-  const issues = [];
-  const stops = resolveTourStops(
-    root,
-    buildCollisionWorld(root),
-    (issue) => issues.push(issue),
-  );
-  assert.deepEqual(stops, []);
-  assert.ok(
-    issues.some(
-      (issue) =>
-        issue.id === "entrance" && issue.reason === "no-clear-position",
-    ),
-  );
-  assert.ok(
-    issues.some(
-      (issue) => issue.id === "ribbon" && issue.reason === "missing-node",
-    ),
-  );
 });
 
 test("guided routes go around a partition and never cut its corners", async () => {

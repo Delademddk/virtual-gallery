@@ -16,8 +16,9 @@ const mounts: { position: [number, number, number]; rotation: number }[] = [
     position: [17.83, 2.7, z] as [number, number, number],
     rotation: -Math.PI / 2,
   })),
+  // On the partition's west face (x 4.26): frames rest on the wall.
   ...[-1.8, 1.6].map((z) => ({
-    position: [4.12, 2.5, z] as [number, number, number],
+    position: [4.215, 2.5, z] as [number, number, number],
     rotation: -Math.PI / 2,
   })),
 ];

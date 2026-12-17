@@ -51,37 +51,43 @@ The canvas renders continuously (`frameloop="always"`) only while loading, walki
 GalleryScene (Canvas, lights, Suspense, error boundary)
 ├── GalleryEnvironment   skybox (optional; failure is ignored)
 ├── SceneContents
-│   ├── GalleryModel     room: hosted GLB, falling back to the local GLB
-│   └── GalleryExhibits  14 artifact GLBs + 15 painting images
+│   ├── GalleryModel     room: shared blob URL from the gallery asset manager
+│   └── GalleryExhibits  15 painting image planes; artifacts stay embedded in the room
 └── FirstPerson          camera, input, collision, map/tour data, then reports "ready"
 ```
 
-### Room model: hosted first, local fallback
+### Room model: application-wide preload and persistent cache
 
-URLs are defined in `src/lib/assets.ts`:
+URLs are defined in `src/lib/assets.ts`; hosted files are recorded with their size and ETag in `src/lib/hostedAssets.json` (checked by `npm run check:hosted-assets`, see [ci-cd.md](ci-cd.md#3d-asset-delivery)):
 
 | Constant | Value | Notes |
 | --- | --- | --- |
-| `ASSETS.gallery` | `https://pub-88143a0f276942df8ffa2728539467a4.r2.dev/models/gallery/Virtual_Gallery_Final.glb` | Hosted final model. Returned HTTP 200, 68,445,992 bytes, on 8 Dec 2026 |
-| `LOCAL_ASSETS.gallery` | `/models/gallery.glb` | Older checked-in room (218,912 bytes, no textures) |
+| `ASSETS.gallery` | `https://assets.randgfoods.com/models/gallery/Virtual_Gallery_Final.glb` (from `hostedAssets.json`) | The single authorized hosted room model (68,445,992 bytes). Automated tests build with `NEXT_PUBLIC_GALLERY_MODEL_URL=/models/gallery.glb` instead (a 219 KB fixture); never set it for a deployment |
 
-`GalleryAssetLoader` in `GalleryScene.tsx` extends Three's `GLTFLoader`. If the hosted file fails to download or parse, it loads the local file instead. If both fail, the error boundary shows "The 3D space couldn't load", with Try again and Browse the collection.
+`GalleryAssetPreloader` starts the download from the root layout, regardless of the
+current route. `GalleryAssetManager` deduplicates concurrent consumers, streams byte
+progress, keeps one stable object URL for the browser session, and stores the complete
+GLB for seven days in a dedicated Cache Storage cache. `GalleryScene` passes that blob
+URL to Three's `GLTFLoader`, so it never starts a second remote model request. Invalid
+HTTP responses, corrupted GLBs and parse failures surface through the existing retry UI.
+There is no local room-model fallback in the active runtime.
 
 The hosting account and who can upload to it: **To be confirmed.**
 
 After loading, `GalleryModel` changes a **clone** of the model; the original file is never modified:
 
-- **Removes embedded preview objects** that the standalone exhibit files replace. The name list is the regular expression in `GalleryModel`, e.g. `golden_stool`, `kora`, `Oware_board`, `Cube001`.
-- **Multiplies every exported light's intensity by 0.002.** The Blender values were far too bright for the web preview. This is a visual adjustment, not a calibrated lighting setup.
 - **Clones materials and enables shadows**, except for transparent (transmission) glass.
+- **Calibrates the imported lighting** with `prepareImportedLighting` (`src/components/three/lighting/GalleryLighting.tsx`): one scale for all Blender lights, re-attached spot targets, each track spot aimed at a painting, and simple glass instead of refractive glass.
 
-The scene also adds its own ambient, hemisphere and one shadow-casting directional light.
+`GalleryModel` also finishes the artifacts, paints the pedestals and painting mounts, and adds coloured pools (`materials/`, `lighting/colourPools.ts`). The loader decodes meshopt-compressed models (Three's `MeshoptDecoder`). Two unwanted boards (`Cube.009`, `Cube.010`) are removed from the room before collision is built.
+
+The website's own lights (`GalleryLighting`) are a soft hemisphere fill, one skylight "sun" (the only shadow caster), three painting spots and three exhibit spots. `FloorFinish` adds contact shadows and floor pools; it sits outside the room group, so collision and exhibit picking ignore it. Every value is in `src/components/three/lighting/lightingConfig.ts`; see [Gallery lighting](design-and-animation.md#5-gallery-lighting).
 
 ### Exhibits
 
 `src/components/three/GalleryExhibits.tsx` reads `src/data/galleryExhibits.ts`:
 
-- **Artifacts**: 14 entries, each loading `/models/vg_artifacts/<file>.glb`. Each model is centred and scaled so its height matches `height` and its width or depth is at most 1.35 units, placed on a generated 1.5 × 1.5 plinth at `position`. Objects near the west wall (x ≤ −14) or east wall (x ≥ 13) are turned to face the aisle. The Gye Nyame board gets replacement colours because its export has none.
+- **Artifacts**: remain embedded in the one authorized gallery GLB. The legacy `artifacts` metadata and standalone files are inactive and are not requested at runtime.
 - **Paintings**: 15 images from `/images/paintings/`, framed and hung at fixed wall positions (`mounts` in `GalleryExhibits.tsx`). Painting *n* uses mount *n*, so adding a 16th painting needs a new mount.
 
 See [assets-and-blender.md](assets-and-blender.md#2-how-to-add-or-replace-an-exhibit) for adding exhibits.
@@ -92,7 +98,10 @@ See [assets-and-blender.md](assets-and-blender.md#2-how-to-add-or-replace-an-exh
 
 ### Loading feedback
 
-While loading, the welcome screen shows a progress bar and "*n* / *total* files". The counts come from drei's `useProgress`, which reads Three's default loading manager, so they are real file counts. Totals can grow as new files are discovered. When all files are loaded, the text changes to "Preparing the room…" while collision and thumbnails are built. Enter is enabled when `FirstPerson` calls `onReady`.
+While downloading, the welcome screen shows actual streamed bytes and a percentage when
+`Content-Length` is available. Cache lookup, download, and model preparation have
+separate labels. Drei's file count is shown only after the shared binary is ready.
+Enter is enabled when `FirstPerson` calls `onReady` after the scene is prepared.
 
 ## 5. First-person controls
 

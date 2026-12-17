@@ -1,6 +1,8 @@
 # Blender lightmap handoff for AZANIA
 
 > **Status: open handoff (waiting on the modelling team).** Lightmap images are in `public/textures/lightmaps/` but are not connected. Overview: [assets-and-blender.md](assets-and-blender.md#6-baked-lighting-lightmaps).
+>
+> **Checked 9 December 2026 against the hosted `Virtual_Gallery_Final.glb`:** no mesh has a second UV set (`TEXCOORD_1`), 648 of 766 mesh parts have no UVs at all, and the walls and ceiling are split differently from the bake atlases. The existing PNGs (8-bit, 1024 px, noisy) therefore cannot be mapped. The website lights the room in real time instead (see [design-and-animation.md](design-and-animation.md#5-gallery-lighting)); a valid bake would let it drop most of the fill light.
 
 Send these together from the same saved Blender scene:
 

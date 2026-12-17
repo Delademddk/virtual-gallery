@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import GalleryAssetPreloader from "@/src/components/gallery/GalleryAssetPreloader";
 import "./globals.css";
 
 const bodoni = localFont({
@@ -19,7 +20,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={bodoni.variable} data-scroll-behavior="smooth">
-      <body>{children}</body>
+      <body>
+        <GalleryAssetPreloader />
+        {children}
+      </body>
     </html>
   );
 }

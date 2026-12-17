@@ -116,6 +116,69 @@ Every new animation must have a sensible final state without motion. Check it wi
 9. **No new animation libraries** unless the team agrees; CSS covers current needs.
 10. **Typical timings:** about 0.2 s for button feedback, 0.5–0.9 s for entrances, and 90 ms stagger steps. The easing is `--ease-out` (`cubic-bezier(0.16, 1, 0.3, 1)`).
 
+## 5. Gallery lighting
+
+Status: **Complete** (second pass, 9 December 2026). Every adjustable value (colour, intensity, position, target, beam angle and edge softness of each light, plus floor pools and contact shadows) is in `src/components/three/lighting/lightingConfig.ts` (`GALLERY_LIGHTING`). Only `/gallery` is affected; the homepage and opening interface do not load this scene.
+
+The aim: a bright, naturally lit room (skylights, white walls, visible paintings) with deliberate light on each exhibit and only a hint of colour.
+
+| Source | What | Role |
+| --- | --- | --- |
+| Blender (hosted GLB) | 12 track spots `Spot_Back_01–06`, `Spot_Front_01–06` | Reused for the paintings: each is aimed at one painting (`blender.aims`), with a fully soft edge, so walls get an even wash with no hotspot. The export points them at the floor. |
+| Blender | 3 arch lights `Arch_Point_Light_01–03` | The lit arch and the portrait bust from above |
+| Blender | Point light `Light` | **Switched off** (`perLight: 0`): it only brightened the ceiling above the partition |
+| Website | Hemisphere fill | Soft, neutral light everywhere; corners and the far sides of objects keep detail |
+| Website | Skylight sun (directional) | Daylight through the skylights; the **only** real-time shadow, with soft edges and light shadows (`shadowRadius`, `shadowStrength`) |
+| Website | 3 painting spots | The east-wall painting and the two partition paintings, which no Blender spot reaches |
+| Website | 3 exhibit spots, warm white | On the ceiling track rails, lighting the Western platform and the two Eastern groups. Warm white keeps materials and colours readable. |
+| Website | Coloured pools (`colourPools`, `lighting/colourPools.ts`) | Soft-edged terracotta, warm gold and muted green light around six pedestals. Added in the shader of the floor, walls, baseboards and pedestals only, as light from above: full colour on the floor, a gentle spill up pedestal sides and nearby walls. **Artifacts never receive it.** |
+| Website | Contact shadows (not lights) | Soft shadows where pedestals meet the floor, computed once after loading |
+| Website | Skybox panorama | Background through the glass, and reflections on brass, gold and the floor. Background and lighting strength are set separately. |
+
+- **Paintings** are unlit images (`toneMapped={false}`), so their colours are exact and evenly bright; the lights shape the wall around them.
+- **Tone mapping:** Khronos PBR Neutral, exposure 1.15, sRGB output, for accurate gold, wood and ceramic colours.
+- **Blender light units:** Blender exports watts as candela (300 W ≈ 16,305 cd). One factor, `blender.intensityScale`, converts them; `blender.perLight` adjusts single lights by name. Imported lights get a warm white and never cast shadows.
+- **Why pools are not lights:** every real light is evaluated for every visible surface and would tint the artifacts. Nine individual exhibit spots halved the frame rate (M1, 9 Dec 2026). The coloured pools are computed only on the room's lower surfaces and cost no measurable frame rate.
+- **Lighting colour vs material colour:** terracotta, gold and green here are light. Brick red and oxblood on the figures are material colours (`materials/artifactFinishes.ts`). Neither imitates the other.
+- **Pedestals** are painted matte warm white (`pedestals`); they were exported without a material and showed as dull metal.
+- **Fixed:** cloning the model detached every spot light's target, so all Blender spots aimed at the room's origin. Targets are re-attached.
+- **Fixed:** the gallery canvas is opaque, which made offscreen passes start from black; the renderer now clears to transparent (no visible change), so contact shadows work.
+- **No baked lighting.** The model has no lightmap UVs (`TEXCOORD_1`). See [blender-lightmap-handoff.md](blender-lightmap-handoff.md).
+
+### Quality levels
+
+| | Desktop | Mobile (touch-first devices) |
+| --- | --- | --- |
+| Pixel ratio | 1–1.5 | 1–1.25 |
+| Sun shadow map | 1024 px (soft) | 1024 px |
+| Contact shadows | 1024 px | 512 px |
+| Website spots | 3 exhibit + 3 painting | 3 exhibit + 1 painting |
+| Blender arch lights | 3 | 1 (the middle one) |
+| Glass | Simple transparent | Simple transparent |
+
+Refractive (transmission) glass renders the room twice per frame; simple glass looks the same through the skylights and window and was about 1.7× faster in the heaviest views.
+
+### Measured (9 December 2026, Chrome, Apple M1, same map positions)
+
+| View | Original lighting | This setup |
+| --- | --- | --- |
+| Entrance | 12 fps | 21 fps |
+| Central arch | 12 | 21 |
+| Portrait display | 6 | 10 |
+| Western display | 12 | 17 |
+| Vessel display | 14 | 24 |
+| Board display | 31 | 25 |
+| Instrument display | 31 | 23 |
+
+Phone emulation (390 × 844, same machine): 12–28 fps. These are automated measurements on one laptop, so treat them as relative. **Real-device testing (iPhone, Android) is outstanding.** The portrait view is slow with any lighting; its cause is **To be confirmed**.
+
+### What the Blender team can export to improve this
+
+1. **Re-aim the 12 track spots at the paintings** (or keep the current names, so `blender.aims` keeps working).
+2. **Fixture heads on the track rails above the displays** (around x −13, 11.6 and both rails). The website's exhibit spots hang there now, with no fixture mesh above them.
+3. **Emissive lens material** on the track and arch fixtures, so they read as light sources.
+4. **A lightmap bake** (second UV set plus the mapping table), which would let the website drop most of the fill light. Checklist: [blender-lightmap-handoff.md](blender-lightmap-handoff.md).
+
 ## First-look opening interface
 
 `src/components/layout/Entrance.tsx` adds a native modal dialog before the homepage on a fresh tab session. Three static preview cards introduce Objects, Artworks and The space. The cards settle in about 1.5 seconds, and the interface stays until Explore AZANIA or Skip intro is selected. Escape also skips. No audio plays, and no gallery GLB is loaded by this component.

@@ -1,18 +1,21 @@
 # Testing
 
-How to check AZANIA before submitting a change. Commands were verified on 8 December 2026.
+How to check AZANIA before submitting a change. Commands were verified on 17 December 2026 with Node 22. GitHub Actions runs the automated checks on every pull request: see [ci-cd.md](ci-cd.md).
 
 ## Automated checks
 
-| Command | What it checks | Status (8 Dec 2026) |
+| Command | What it checks | Status (17 Dec 2026) |
 | --- | --- | --- |
 | `npm run build` | Production build and TypeScript | Passes |
-| `npx tsc --noEmit -p .` | TypeScript only (faster) | Passes |
-| `npx oxlint app src` | Lint | Passes, 0 warnings |
+| `npm run typecheck` | TypeScript only (faster) | Passes |
+| `npm run lint:oxlint` | Lint (`app`, `src`, `scripts`, `tests`) | Passes, 0 warnings |
+| `npm run check:asset-versions` | `src/lib/assetVersions.generated.ts` is committed and current | Passes |
+| `npm run check:hosted-assets` | The hosted model is online, is the recorded upload (size, ETag), is readable cross-origin and is glTF 2; downloads about 1 KB | Passes |
+| `npm run test:browser` | Browser tests: audio guides and onboarding, desktop and phone (needs a running build; see [ci-cd.md](ci-cd.md#running-the-checks-locally)) | Passes with GPU rendering; with software rendering (CI) the 10 camera-movement checks are skipped |
 | `npm run lint` | ESLint | **Fails to start:** `eslint.config.mjs` imports `eslint-config-next/core-web-vitals`, which the installed `eslint-config-next@15` does not provide. To be fixed by the team. |
-| `node --test tests/` | 9 collision and route tests in `tests/navigation.test.mjs` | Passes on Node 25 and 26. **Fails on Node 20** with `ERR_UNKNOWN_FILE_EXTENSION ".ts"`, because the tests import TypeScript files directly. Use Node 22.18 or newer. |
+| `npm test` | 20 unit tests: collision and routes (`tests/navigation.test.mjs`) and the model cache (`tests/galleryAssetManager.test.mjs`) | Passes on Node 22. **Fails on Node 20** with `ERR_UNKNOWN_FILE_EXTENSION ".ts"`, because the tests import TypeScript files directly. Use Node 22.18 or newer (`.nvmrc`). |
 
-There are no automated browser, visual or accessibility tests yet.
+There are no automated visual or accessibility tests yet.
 
 The navigation tests cover:
 - a thin wall blocking from both sides without tunnelling;
@@ -139,3 +142,12 @@ Record results in `docs/qa/` with the date, device, browser and what passed or f
 - **Earlier evidence** (collision checks against the full model, tour completion, map thumbnails): see the [archived integration log](archive/integration-log-2026-11-to-12.md).
 
 **Note for automated testing:** headless Chrome renders the 3D gallery with software graphics at roughly 1 frame per second. CSS animations in `/gallery` can therefore look frozen in automated screenshots. This is a test-environment limit; check animations on real hardware.
+
+## Repeatable views and loading measurements
+
+- In development, `/gallery?view=x,y,z,lookX,lookY,lookZ` places the camera when the room is ready (for example `?view=0.6,1.65,-1.8,4.1,2.4,-1.8` faces the partition's west side). Production builds ignore it.
+- Loading steps are recorded as `azania:*` marks and measures in the Performance panel: `model-request`, `model-downloaded` or `model-from-cache`, `model-parsed`, `materials`, `collision`, `routes`, `thumbnails`, `walk-ready`. Measure fresh visits in a new browser profile and repeat visits in the same profile, on a production build (`npm run build && npm start`). Results: [gallery-asset-cache.md](gallery-asset-cache.md#speed-measured-9-december-2026).
+
+## Visual review without hover highlights
+
+In development, open `/gallery?nohover` to turn off the hover highlight and label (for screenshots of materials and lighting). Production builds ignore the flag. With it, Enter does not open the centred exhibit; use a click or **Exhibits**.

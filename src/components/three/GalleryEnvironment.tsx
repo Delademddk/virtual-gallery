@@ -4,6 +4,7 @@ import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
 import { Environment, useTexture } from "@react-three/drei";
 import { EquirectangularReflectionMapping, SRGBColorSpace } from "three";
 import { LOCAL_ASSETS } from "@/lib/assets";
+import { GALLERY_LIGHTING } from "./lighting/lightingConfig";
 
 // An optional backdrop must not prevent the room and walking controls loading.
 class EnvironmentBoundary extends Component<
@@ -35,8 +36,8 @@ function Skybox() {
     <Environment
       map={panorama}
       background
-      backgroundIntensity={0.85}
-      environmentIntensity={0.25}
+      backgroundIntensity={GALLERY_LIGHTING.environment.backgroundIntensity}
+      environmentIntensity={GALLERY_LIGHTING.environment.lightingIntensity}
     />
   );
 }
