@@ -27,7 +27,7 @@ const questions = [
   {
     question: "What can I do in the current preview?",
     answer:
-      "Walk through the gallery with WASD or touch controls. Walls and exhibits block your path. Select a prototype frame to open its information panel. Audio guides are still planned.",
+      "Walk through the gallery with WASD or touch controls. Walls and exhibits block your path. Select a prototype frame to open its information panel. Some exhibits have an audio guide: press Play in the exhibit panel to listen.",
   },
   {
     question: "Can I visit on my phone?",

@@ -17,6 +17,8 @@ Anything in `public/` is served at the site root: `public/images/gallery-interio
 | Artifact renders | `public/images/artifacts/{golden-stool,kora,akuaba,gye-nyame}.jpg` | Homepage collection cards and theme images |
 | Portrait renders | `public/images/exhibit-portrait.jpg`, `exhibit-portrait-context.jpg` | Homepage "Look closer" |
 | Room render | `public/images/gallery-interior.jpg` | Homepage "Beyond the frame" |
+| 7 audio guides, cleaned and levelled | `public/audio/narration-levelled/*.m4a` | Exhibit view (Play), matched by exhibit id in `src/data/exhibits.ts` |
+| Mansa Musa audio guide with music (approved 17 Dec 2026) | `public/audio/narration-with-music/mansa-musa.m4a` | Exhibit view (Play); credit shown under the player |
 | Background music (5.7 MB MP3, 256 kbps) | `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` | `/gallery`, via `LOCAL_ASSETS.galleryMusic` |
 | Wordmark font | `public/fonts/bodoni-moda-600.ttf` | Loaded in `app/layout.tsx` |
 
@@ -29,6 +31,8 @@ Anything in `public/` is served at the site root: `public/images/gallery-interio
 | Earlier gallery room export | `public/models/gallery.glb` | Retained on disk but not referenced by the active runtime |
 | 14 standalone artifact exports | `public/models/vg_artifacts/*.glb` | Retained on disk but not referenced by the active runtime; the displayed artifacts are embedded in the hosted room |
 | Baked lightmaps `BAKE1–8.png`, `BAKE_FLOOR.png` | `public/textures/lightmaps/` | Waiting for a matching export, see [section 6](#6-baked-lighting-lightmaps) |
+| 8 original narrations | `public/audio/narration/*.m4a` | Kept unchanged as the masters; the gallery plays the edited copies (see [Audio guides](#audio-guides)) |
+| Music bed source for audio guides | `assets/audio-source/music/freesound-360903-indigo-cloud-evolving-drone.mp3` | Source file only (not served); mixed into the Mansa Musa guide |
 | 8 Blender source files for artifacts | `public/models/vg_artifacts/*.blend` | Source files only |
 | `Ghana_Virtual_Gallery_V1.blend`, `BlenderPractice.blend`, `BlenderPractice.blend1` | `public/models/` | Source or practice files |
 | `demo.txt`, `second_demo.txt`, `second_demo copy.txt` | `public/models/` | Git practice files from early commits |
@@ -47,7 +51,35 @@ The background track `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` is l
 - **Origin:** Amankwah Lois Nana Ekua added it to the `Lois-Member-8` branch (commit `b7d2a8f`, 8 Dec 2026). It was copied from that branch on its own, without merging the branch.
 - **Licence:** where the track came from and its licence are **To be confirmed**.
 - **To replace it:** keep the same file name, or change `galleryMusic` in `src/lib/assets.ts`. Keep tracks short and compressed; this one is 5.7 MB.
-- **Planned, not built:** audio guides, transcripts and a volume or mute control.
+- **Planned, not built:** a volume or mute control.
+
+### Audio guides
+
+The eight narrations in `public/audio/narration/` (from the `Lois-Member-8` branch) are the **originals** and are never modified. `scripts/process-narration.mjs` makes edited copies (it needs ffmpeg; see the comment at the top of the script):
+
+- `node scripts/process-narration.mjs level` writes cleaned, evenly levelled copies to `public/audio/narration-levelled/`, which is what the gallery plays for seven guides: a steep 80 Hz high-pass for room rumble, 6 dB of noise reduction, one fixed gain per file to −18 LUFS, and a peak limiter at −1.5 dBTP that touches under 2% of each recording. Before levelling the recordings ranged from −36.9 to −28.1 LUFS.
+- `node scripts/process-narration.mjs sample <id> <music-file> <output-folder> [music-start-seconds]` builds a review pair for one exhibit: narration only, and the same narration over a ducked music bed, at the same voice level. Once a mix is approved, copy `<id>-with-music.m4a` to `public/audio/narration-with-music/<id>.m4a` and add the exhibit and its music credit to `withMusic` in `src/data/exhibits.ts`.
+- The approved Mansa Musa mix was made with `sample mansa-musa assets/audio-source/music/freesound-360903-indigo-cloud-evolving-drone.mp3 <folder> 10`: 1.5 s music lead-in, 3 s fade-out, voice a median 29 dB above the music while speaking and 20 dB in pauses.
+
+All eight play at the same voice level (−15.0 to −15.3 LUFS as heard through two speakers; the files are mono at −18 LUFS).
+
+**Known limitation: *African Mask*.** Its background between phrases sits only 23 dB under the voice, on headphones and on phone speakers alike (the noise is in the voice's own range), against 31–40 dB for the other guides. Stronger noise reduction would colour the voice. The team accepted the levelled version as it is (17 Dec 2026); a re-recording in a quieter room would improve it later. *Slave Trade Memorial* was also recorded quietly but measures 31 dB, in line with most guides.
+
+**Music under the narration (17 Dec 2026).** Only CC0 or CC BY music whose creator holds the rights is used. Where no culturally appropriate track could be verified, a guide gets a neutral bed or narration alone; the origin of an object is never guessed from its appearance.
+
+| Exhibit | Music | Status |
+| --- | --- | --- |
+| Mansa Musa | Neutral bed: "Evolving Drone" (Freesound 360903), see [section 7](#7-attribution-and-licences) | Approved and connected |
+| The other seven | None: narration only, levelled | Approved as they are |
+
+Searched for a kora or other Mande instrumental for Mansa Musa (Freesound, Wikimedia Commons, Internet Archive, ccMixter, Free Music Archive). None qualified:
+
+| Candidate | Licence | Why not used |
+| --- | --- | --- |
+| Freesound 585284 "Kora.wav" (nome_diva, with Ronan Malléjac) | CC0 | Sparse low thumps and very wide dynamics; not a calm melodic piece |
+| Freesound 135811 (reinsamba), 434606 (JohnLaVine333), 262580 (ofxartem), 360325 (1frabass) | CC0 / CC0 / CC0 / CC BY 4.0 | Street, subway or park recordings of unnamed performers, so the recordist cannot licence the performance; 262580 also has vocals |
+| Free Music Archive: Portland Kora Project; PLAVO "Kora"; Andrew Oliver Kora Band "Kaira" | CC BY-NC-ND / CC BY-NC-SA / none shown | Not CC0 or CC BY |
+| ccMixter kora-tagged CC BY tracks (VJ_Memes) | CC BY 3.0 | Celtic and music-box remixes; not culturally appropriate |
 
 ## 2. How to add or replace an exhibit
 
@@ -151,6 +183,7 @@ The full checklist for the modelling team is in **[blender-lightmap-handoff.md](
 | 15 painting images | **To be confirmed.** Many show real artworks, places and people. Source, photographer and licence must be recorded before public release. |
 | Skybox `rural_asphalt_road_4k.jpg` | **To be confirmed** (source and licence not recorded) |
 | Background music `aexbeats-safe_free-afro-beat-485507.mp3` | Added by Amankwah Lois Nana Ekua; original source and licence **To be confirmed** |
+| Audio guide music bed `freesound-360903-indigo-cloud-evolving-drone.mp3` (in the Mansa Musa guide) | "Evolving Drone" by indigo.cloud, <https://freesound.org/people/indigo.cloud/sounds/360903/>, **CC0 1.0** (public domain dedication; no attribution required). The creator describes it as their own sustained chord made for a sample pack. File is the Freesound high-quality MP3 preview. Credit shown under the Mansa Musa player: *Music: "Evolving Drone" by indigo.cloud (Freesound), CC0.* |
 | Homepage renders | Rendered from the team's models (renderer script was not committed) |
 
 Rules for the team:
