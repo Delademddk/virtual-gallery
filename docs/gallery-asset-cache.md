@@ -80,24 +80,33 @@ download, preparation takes about 2 s (decoding, collision and routes about
 0.1 s, thumbnails and first shader compiles 0.3–0.6 s). Timings are recorded as
 `azania:*` entries in the browser's Performance panel (`src/lib/galleryTiming.ts`).
 
-### Publishing the optimised model
+### The optimised model (live since 22 December 2026)
 
 `assets/models/Virtual_Gallery_Final.meshopt-b7c4fae2f0.glb` is the current room,
 optimised with `scripts/optimize-gallery-model.mjs`: unused tangents removed,
 attributes quantised (KHR_mesh_quantization) and geometry compressed
-(EXT_meshopt_compression). It renders identically in the gallery. The site
-already decodes it (Three's MeshoptDecoder is registered on the loader).
+(EXT_meshopt_compression). It renders identically in the gallery; the site
+decodes it with Three's MeshoptDecoder, registered on the loader.
 
-To make it live (**not done: needs access to the asset host, To be confirmed**):
+It is served from
+`https://assets.randgfoods.com/assets/models/Virtual_Gallery_Final.meshopt-b7c4fae2f0.glb`
+(byte-identical to the repository copy, 13,725,092 bytes, `model/gltf-binary`,
+`Cache-Control: public, max-age=31536000, immutable`, `Access-Control-Allow-Origin: *`,
+range requests supported). `src/lib/hostedAssets.json` records it; the old
+68 MB file stays on the host for rollback ([ci-cd.md](ci-cd.md#rollback)).
 
-1. Upload it under that versioned filename, next to the current model.
-2. Serve it with `Cache-Control: public, max-age=31536000, immutable`, and if
-   possible gzip or Brotli for `model/gltf-binary` (13.7 MB → 7.8 MB with gzip).
-   The current host sends no `Cache-Control` and no compression.
-3. Change `url`, `bytes` and `etag` in `src/lib/hostedAssets.json` (the source of
-   `ASSETS.gallery`) in a pull request; the Hosted assets workflow checks the upload.
-   The old Cache Storage entry is removed automatically on the next visit.
-   Full procedure and rollback: [ci-cd.md](ci-cd.md#3d-asset-delivery).
+Measured 22 December 2026 (production build, Chrome with GPU, Apple M1, live host):
+
+| Visit | Model on the wire | Model download | Enter available |
+| --- | --- | --- | --- |
+| Fresh (empty profile) | 13.74 MB, one request, old model not requested | 7.2 s | 16.9 s (5.1 s of it rendering tour thumbnails) |
+| Repeat (Cache Storage) | 0 (no request) | none | 2.2 s |
+
+**Still open on the host:** it sends the model uncompressed (gzip or Brotli for
+`model/gltf-binary` would take 13.7 MB to about 7.8 MB), and Cloudflare reports
+`cf-cache-status: DYNAMIC`, so the file is not cached at Cloudflare's edge and
+every first visit is served from the origin bucket. Both are host settings, not
+code changes.
 
 Whether to commit the optimised file to git or keep it only on the host is a team
 decision (**To be confirmed**); CONTRIBUTING keeps very large models out of git.

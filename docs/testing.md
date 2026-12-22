@@ -116,7 +116,7 @@ All recorded testing so far used **browser viewports or emulation, not real phon
 
 | Check | Status |
 | --- | --- |
-| iPhone (Safari): load time of the 68 MB model, frame rate, memory | **Outstanding** |
+| iPhone (Safari): load time of the 13.7 MB model, frame rate, memory | **Outstanding** |
 | Android (Chrome): the same | **Outstanding** |
 | Tablet (iPad or Android) | **Outstanding** |
 | Real simultaneous multitouch: joystick with one finger, look with another | **Outstanding** |

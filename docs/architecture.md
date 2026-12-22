@@ -62,7 +62,7 @@ URLs are defined in `src/lib/assets.ts`; hosted files are recorded with their si
 
 | Constant | Value | Notes |
 | --- | --- | --- |
-| `ASSETS.gallery` | `https://assets.randgfoods.com/models/gallery/Virtual_Gallery_Final.glb` (from `hostedAssets.json`) | The single authorized hosted room model (68,445,992 bytes). Automated tests build with `NEXT_PUBLIC_GALLERY_MODEL_URL=/models/gallery.glb` instead (a 219 KB fixture); never set it for a deployment |
+| `ASSETS.gallery` | `https://assets.randgfoods.com/assets/models/Virtual_Gallery_Final.meshopt-b7c4fae2f0.glb` (from `hostedAssets.json`) | The single authorized hosted room model: the meshopt-compressed room (13,725,092 bytes, live since 22 Dec 2026). The previous uncompressed file (`models/gallery/Virtual_Gallery_Final.glb`, 68 MB) stays on the host for rollback. Automated tests build with `NEXT_PUBLIC_GALLERY_MODEL_URL=/models/gallery.glb` instead (a 219 KB fixture); never set it for a deployment |
 
 `GalleryAssetPreloader` starts the download from the root layout, regardless of the
 current route. `GalleryAssetManager` deduplicates concurrent consumers, streams byte
@@ -184,7 +184,7 @@ The **exhibit view** (`src/components/gallery/ExhibitView.tsx`) is a modal `<dia
 - **Paintings** are shown uncropped, with **Enlarge and zoom** (buttons, wheel, drag and pinch).
 - **Artifacts** open in `ArtifactViewer.tsx`: rotate, zoom, rotate-left/right buttons and **Reset view**. The viewer shows a copy of the same object already loaded in the room, so nothing is downloaded again. It opens from the angle the visitor was looking from, and renders only when something changes. If 3D fails, it falls back to a photo when one exists.
 - **Text** comes from `public/arts-history/` (see [assets-and-blender.md](assets-and-blender.md#exhibit-text-sources-and-audio-guides)). Tabs appear only when they have content.
-- **Audio** (`AudioGuide.tsx`) plays only when the visitor presses Play. It pauses the gallery music and restores it afterwards, and stops when the view closes or the exhibit changes. No recordings exist yet, so every exhibit shows "Audio guide coming soon".
+- **Audio** (`AudioGuide.tsx`) plays only when the visitor presses Play. It pauses the gallery music and restores it afterwards, and stops when the view closes or the exhibit changes. All fifteen paintings have a recording (see [assets-and-blender.md](assets-and-blender.md#audio-guides)); an exhibit without one shows "Audio guide coming soon".
 - **While the view is open:** walking stops (which releases mouse lock), the guided tour pauses, and the camera is not moved.
 - **Closing** (Escape, ×, or Back to gallery): focus returns to the control that opened the view. Walking resumes in drag-look mode without capturing the mouse. If a tour was running, it stays paused with its controls showing.
 

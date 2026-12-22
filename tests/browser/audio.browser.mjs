@@ -57,17 +57,26 @@ try {
   console.log("\nCatalogue:");
   for (const s of seen) console.log(`  ${s.title.padEnd(36)} ${s.audio ? s.audio.replace(/\?v=.*/, "") + "  [preload=" + s.preload + "]" : s.soon ? "coming soon" : "??"}`);
   const expected = {
-    "African Mask": "african-mask", "Benin Brass Plaque": "benin-brass-plaque", "Dr Kwame Nkrumah": "dr-kwame-nkrumah",
-    "Great Pyramid of Giza": "great-pyramid-of-giza", "Lalibela Rock-Hewn Churches": "lalibela-rock-hewn-churches",
-    "Mansa Musa": "mansa-musa", "Nelson Mandela": "nelson-mandela", "Slave Trade Memorial": "slave-trade-memorial",
+    "African Mask": "african-mask", "Battle of Adwa (1896)": "battle-of-adwa-1896", "Benin Brass Plaque": "benin-brass-plaque",
+    "Cave Painting from Tassili n'Ajjer": "cave-painting-from-tassili-najjer", "Dr Kwame Nkrumah": "dr-kwame-nkrumah",
+    "Great Mosque of Timbuktu": "great-mosque-of-timbuktu", "Great Pyramid of Giza": "great-pyramid-of-giza",
+    "Kuba Cloth Textile": "kuba-cloth-textile", "Lalibela Rock-Hewn Churches": "lalibela-rock-hewn-churches",
+    "Maasai Warriors": "maasai-warriors", "Mansa Musa": "mansa-musa", "Ndebele Painted Houses": "ndebele-painted-houses",
+    "Nelson Mandela": "nelson-mandela", "Portrait of Queen Nzinga": "portrait-of-queen-nzinga",
+    "Slave Trade Memorial": "slave-trade-memorial",
   };
+  // Recordings added on 22 Dec 2026 (each also gets the seek and switch checks below).
+  const added = ["Battle of Adwa (1896)", "Cave Painting from Tassili n'Ajjer", "Great Mosque of Timbuktu", "Kuba Cloth Textile", "Maasai Warriors", "Ndebele Painted Houses", "Portrait of Queen Nzinga"];
   for (const [title, slug] of Object.entries(expected)) {
     const s = seen.find((x) => x.title === title);
     const folder = slug === "mansa-musa" ? "narration-with-music" : "narration-levelled";
     check(`"${title}" plays ${folder}/${slug}.m4a`, s && s.audio && s.audio.startsWith(`/audio/${folder}/${slug}.m4a`), s ? s.audio : "exhibit not in catalogue");
   }
   const others = seen.filter((s) => !expected[s.title]);
-  check("every other exhibit still shows 'coming soon'", others.every((s) => s.soon && !s.audio), `${others.length} exhibits`);
+  // Every painting has a recording now; exhibits without one (the 3D artifacts,
+  // which the small CI fixture room doesn't contain) still say "coming soon".
+  check("all 15 paintings found with a recording", Object.keys(expected).every((t) => seen.some((s) => s.title === t && s.audio && !s.soon)));
+  check("exhibits without a recording show 'coming soon'", others.every((s) => s.soon && !s.audio), `${others.length} exhibits`);
   check("narrated exhibits use preload=none", seen.filter((s) => s.audio).every((s) => s.preload === "none"));
   check("still no narration downloaded after browsing all", requests.filter((u) => /narration/.test(u)).length === 0);
 
@@ -190,9 +199,40 @@ try {
       ok = await started();
     }
     const d = (await b.eval(`${audio}.duration || 0`)) ?? 0;
-    check(`plays: ${title}`, ok && d > 40, `duration ${d.toFixed(1)}s`);
+    check(`plays: ${title}`, ok && d > 30, `duration ${d.toFixed(1)}s`);
     await realClick(play);
     await b.sleep(200);
+  }
+  // Each new recording: seek with a real click on the slider, then switch
+  // exhibit mid-narration (narration stops, gallery music comes back).
+  const seekTo = async (fraction) => {
+    const r = await b.eval(`(() => { const r = document.querySelector('dialog[open] .exhibit-audio__track input').getBoundingClientRect(); return [r.x, r.y + r.height / 2, r.width]; })()`);
+    const x = r[0] + r[2] * fraction;
+    if (mobile) {
+      await b.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: r[1] }] });
+      await b.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else await b.click(x, r[1]);
+  };
+  for (const title of added) {
+    await goTo(title);
+    await realClick(play);
+    let ok = await b.waitFor(`!${audio}.paused && ${audio}.currentTime > 0.3`, 15000).then(() => true, () => false);
+    if (!ok && (await b.eval(`${audio}.paused`))) {
+      await realClick(play);
+      ok = await b.waitFor(`!${audio}.paused && ${audio}.currentTime > 0.3`, 15000).then(() => true, () => false);
+    }
+    const d = (await b.eval(`${audio}.duration || 0`)) ?? 0;
+    await seekTo(0.6);
+    await b.sleep(800);
+    const t = (await b.eval(`${audio}.currentTime`)) ?? 0;
+    const shown = await b.eval(`document.querySelector('dialog[open] .exhibit-audio__time').textContent`);
+    check(`${title}: plays, seeks to 60%`, ok && d > 30 && t > d * 0.5 && t < d * 0.75 && !(await b.eval(`${audio}.paused`)), `${t.toFixed(1)} of ${d.toFixed(1)} s, shows ${shown}`);
+    check(`${title}: music paused while it plays`, await b.eval(`${music}.paused`));
+    const nextLink = (await b.eval(`!!${byText("/^Next ·/")}`)) ? "/^Next ·/" : "/^Previous ·/";
+    await b.eval(`${byText(nextLink)}.click()`);
+    await b.sleep(500);
+    const playing = await b.eval(`[...document.querySelectorAll('audio')].filter(a => !a.paused && a !== ${music}).length`);
+    check(`${title}: switching stops it and restores music`, playing === 0 && (await b.eval(`!${music}.paused`)), `still playing: ${playing}`);
   }
   await realClick(`document.querySelector('[aria-label="Close exhibit view"]')`);
   await b.sleep(400);

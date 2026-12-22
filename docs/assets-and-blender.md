@@ -10,14 +10,14 @@ Anything in `public/` is served at the site root: `public/images/gallery-interio
 
 | Asset | Location | Used by |
 | --- | --- | --- |
-| Final gallery room (68 MB) | Hosted: `ASSETS.gallery` in `src/lib/assets.ts` | Preloaded from the root layout and used by `/gallery` |
+| Final gallery room (13.7 MB, meshopt-compressed) | Hosted: `ASSETS.gallery`, from `src/lib/hostedAssets.json` | Preloaded from the root layout and used by `/gallery` |
 | 15 paintings | `public/images/paintings/*.jpg` | `/gallery` walls and information panels |
 | Skybox panorama (4096 × 2048) | `public/environments/skybox/rural_asphalt_road_4k.jpg` | `/gallery` background through the skylights |
 | Hero photograph | `public/images/gallery-entrance-current.jpg` | Homepage hero |
 | Artifact renders | `public/images/artifacts/{golden-stool,kora,akuaba,gye-nyame}.jpg` | Homepage collection cards and theme images |
 | Portrait renders | `public/images/exhibit-portrait.jpg`, `exhibit-portrait-context.jpg` | Homepage "Look closer" |
 | Room render | `public/images/gallery-interior.jpg` | Homepage "Beyond the frame" |
-| 7 audio guides, cleaned and levelled | `public/audio/narration-levelled/*.m4a` | Exhibit view (Play), matched by exhibit id in `src/data/exhibits.ts` |
+| 14 audio guides, cleaned and levelled | `public/audio/narration-levelled/*.m4a` | Exhibit view (Play), matched by exhibit id in `src/data/exhibits.ts` |
 | Mansa Musa audio guide with music (approved 17 Dec 2026) | `public/audio/narration-with-music/mansa-musa.m4a` | Exhibit view (Play); credit shown under the player |
 | Background music (5.7 MB MP3, 256 kbps) | `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` | `/gallery`, via `LOCAL_ASSETS.galleryMusic` |
 | Wordmark font | `public/fonts/bodoni-moda-600.ttf` | Loaded in `app/layout.tsx` |
@@ -55,13 +55,13 @@ The background track `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` is l
 
 ### Audio guides
 
-The eight narrations in `public/audio/narration/` (from the `Lois-Member-8` branch) are the **originals** and are never modified. `scripts/process-narration.mjs` makes edited copies (it needs ffmpeg; see the comment at the top of the script):
+The fifteen narrations in `public/audio/narration/` (from the `Lois-Member-8` branch: eight integrated on 16 Dec 2026, the other seven, recorded 19 Dec, on 22 Dec) are the **originals** and are never modified. Every painting now has a guide. Each file is named after its exhibit's history file and attached by exhibit id in `src/data/exhibits.ts`; the team's filenames were matched by listening to (transcribing) each recording, not by name alone. `scripts/process-narration.mjs` makes edited copies (it needs ffmpeg; see the comment at the top of the script):
 
-- `node scripts/process-narration.mjs level` writes cleaned, evenly levelled copies to `public/audio/narration-levelled/`, which is what the gallery plays for seven guides: a steep 80 Hz high-pass for room rumble, 6 dB of noise reduction, one fixed gain per file to −18 LUFS, and a peak limiter at −1.5 dBTP that touches under 2% of each recording. Before levelling the recordings ranged from −36.9 to −28.1 LUFS.
+- `node scripts/process-narration.mjs level [id ...]` writes cleaned, evenly levelled copies to `public/audio/narration-levelled/`, which is what the gallery plays for fourteen guides. Give the ids of new or changed recordings only (e.g. `level maasai-warriors`), so approved files and their asset versions stay unchanged. The processing: a steep 80 Hz high-pass for room rumble, 6 dB of noise reduction, one fixed gain per file to −18 LUFS, and a peak limiter at −1.5 dBTP that touches under 2% of each of the first eight recordings and 3–6% of the seven added on 22 Dec (their peaks are higher). Before levelling the first eight ranged from −36.9 to −28.1 LUFS, the later seven from −30.9 to −24.2 LUFS.
 - `node scripts/process-narration.mjs sample <id> <music-file> <output-folder> [music-start-seconds]` builds a review pair for one exhibit: narration only, and the same narration over a ducked music bed, at the same voice level. Once a mix is approved, copy `<id>-with-music.m4a` to `public/audio/narration-with-music/<id>.m4a` and add the exhibit and its music credit to `withMusic` in `src/data/exhibits.ts`.
 - The approved Mansa Musa mix was made with `sample mansa-musa assets/audio-source/music/freesound-360903-indigo-cloud-evolving-drone.mp3 <folder> 10`: 1.5 s music lead-in, 3 s fade-out, voice a median 29 dB above the music while speaking and 20 dB in pauses.
 
-All eight play at the same voice level (−15.0 to −15.3 LUFS as heard through two speakers; the files are mono at −18 LUFS).
+The first eight play at the same voice level (−15.0 to −15.3 LUFS as heard through two speakers; the files are mono at −18 LUFS). The seven added on 22 Dec come out 0.4–1.1 LU quieter (mono −18.4 to −19.1 LUFS), because the limiter takes a little more off their peaks; a difference of about 1 LU is at the edge of what listeners notice. They are also the cleanest recordings: background noise around −70 dBFS, against −56 to −64 dBFS for the first eight.
 
 **Known limitation: *African Mask*.** Its background between phrases sits only 23 dB under the voice, on headphones and on phone speakers alike (the noise is in the voice's own range), against 31–40 dB for the other guides. Stronger noise reduction would colour the voice. The team accepted the levelled version as it is (17 Dec 2026); a re-recording in a quieter room would improve it later. *Slave Trade Memorial* was also recorded quietly but measures 31 dB, in line with most guides.
 
@@ -70,7 +70,10 @@ All eight play at the same voice level (−15.0 to −15.3 LUFS as heard through
 | Exhibit | Music | Status |
 | --- | --- | --- |
 | Mansa Musa | Neutral bed: "Evolving Drone" (Freesound 360903), see [section 7](#7-attribution-and-licences) | Approved and connected |
-| The other seven | None: narration only, levelled | Approved as they are |
+| The other seven of the first eight | None: narration only, levelled | Approved as they are |
+| The seven added on 22 Dec 2026 | None: narration only, levelled (same process) | Integrated; not yet reviewed by ear by the team |
+
+**Transcripts.** None are published. Machine (speech-to-text) drafts of the seven new recordings were used only to confirm each recording's exhibit; they contain recognition errors ("Itopian", "Cuba Claude Textile") and stay out of the site until someone corrects them against the recording. Add a corrected one as `transcript` in `src/data/exhibits.ts`.
 
 Searched for a kora or other Mande instrumental for Mansa Musa (Freesound, Wikimedia Commons, Internet Archive, ccMixter, Free Music Archive). None qualified:
 
@@ -135,7 +138,7 @@ Real-world size of one unit (e.g. 1 unit = 1 metre): **To be confirmed** by the 
 - Export **glTF Binary (`.glb`)** with Blender's built-in glTF exporter, **+Y Up** (default), with normals, UVs and materials.
 - Apply transforms before export if an object appears rotated or scaled unexpectedly.
 - The hosted room was exported with Blender glTF exporter v5.2.41. To update the hosted room, upload the new file under a new, versioned name to the hosting bucket (**access details To be confirmed**), then change `src/lib/hostedAssets.json` in a pull request ([ci-cd.md](ci-cd.md#3d-asset-delivery)). Never overwrite the published file. **Uploading a `.blend` does not update the website.**
-- Keep files small. The room is already 68 MB. Prefer reasonable texture sizes, and test load time on a phone.
+- Keep files small. The room is 13.7 MB after meshopt compression (68 MB before). Prefer reasonable texture sizes, and test load time on a phone.
 - Lights: export with **Punctual Lights** enabled. Point and spot lights come through; area lights do not exist in glTF and are dropped. The browser multiplies every Blender light by one factor (`blender.intensityScale` in `src/components/three/lighting/lightingConfig.ts`), so keep relative strengths in Blender meaningful and tell the web team before changing them.
 - **Aim track spots at the artwork in Blender.** The current `Spot_Back_*` and `Spot_Front_*` point straight down at the floor; the website aims each one at a painting until a corrected export arrives (`blender.aims`, by light name — keep the names).
 - Light fixtures have no emissive material, so their lenses cannot glow. To make fixtures read as light sources, give the lens or diffuser faces a separate material with an Emission colour.
