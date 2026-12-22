@@ -74,7 +74,7 @@ GitHub Actions runs these checks on every pull request into `development` or `ma
 Known limitations:
 
 - Exhibit names follow the team's filenames. **Historical descriptions, attribution and image rights have not been verified.** No cultural provenance has been inferred.
-- The gallery model is **68 MB** and is downloaded from a hosted server, then kept in the browser's Cache Storage for seven days (see [docs/gallery-asset-cache.md](docs/gallery-asset-cache.md)). There is no local fallback: if the download fails, the gallery shows an error with Try again.
+- The gallery model is **13.7 MB** (meshopt-compressed) and is downloaded from a hosted server, then kept in the browser's Cache Storage for seven days (see [docs/gallery-asset-cache.md](docs/gallery-asset-cache.md)). There is no local fallback: if the download fails, the gallery shows an error with Try again.
 - Layout has been tested in browser viewports only. **Physical phone and tablet testing is still outstanding.**
 - Deployment: **To be confirmed.** CI is set up; no hosting provider is connected yet. The remaining setup is listed in [docs/ci-cd.md](docs/ci-cd.md#manual-setup-checklist).
 - Project licence: **To be confirmed.** There is no `LICENSE` file.

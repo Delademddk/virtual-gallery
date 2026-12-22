@@ -73,7 +73,7 @@ Builds the site with a **small fixture room** and runs the browser suites agains
 
 The fixture is `public/models/gallery.glb` (219 KB, the same room layout without textures),
 selected at build time with `NEXT_PUBLIC_GALLERY_MODEL_URL=/models/gallery.glb`. CI therefore
-never downloads the 68 MB model; the hosted model is checked by its own workflow.
+never downloads the hosted 13.7 MB model; that is checked by its own workflow.
 
 GitHub's runners have no GPU, so WebGL is rendered in software at about one frame every five
 seconds. The 10 checks that need the camera to move (walking, dragging to look, the tour moving,
@@ -205,8 +205,8 @@ the site loads the room from the asset host. `src/lib/hostedAssets.json` records
 the code expects:
 
 ```json
-{ "gallery": { "url": "https://assets.randgfoods.com/models/gallery/Virtual_Gallery_Final.glb",
-               "bytes": 68445992, "etag": "f91c1bb56863718b1079e5a89ef6897c" } }
+{ "gallery": { "url": "https://assets.randgfoods.com/assets/models/Virtual_Gallery_Final.meshopt-b7c4fae2f0.glb",
+               "bytes": 13725092, "etag": "e78a4c165028c53a3bcf960c80fd2118" } }
 ```
 
 **Rules**
@@ -227,9 +227,13 @@ the code expects:
 - Keep older model files on the host for at least a few releases, so a rollback has something
   to point at.
 
-**Still to do:** the optimised 13.7 MB model (`assets/models/Virtual_Gallery_Final.meshopt-b7c4fae2f0.glb`)
-is not on the asset host yet (it returns 404), so the site still loads the 68 MB file. Follow
-steps 1–4 to switch; see also [gallery-asset-cache.md](gallery-asset-cache.md).
+**Current model (switched 22 Dec 2026):** the optimised room,
+`/assets/models/Virtual_Gallery_Final.meshopt-b7c4fae2f0.glb` on the asset host (note the
+`assets/models/` folder, which mirrors the repository; the previous model is in `models/gallery/`).
+It is byte-identical to the repository copy (SHA-256 `b7c4fae2f0…`) and is served with
+`Cache-Control: public, max-age=31536000, immutable`. To roll back, point `hostedAssets.json`
+at `https://assets.randgfoods.com/models/gallery/Virtual_Gallery_Final.glb` (68,445,992 bytes,
+ETag `f91c1bb56863718b1079e5a89ef6897c`), which stays on the host.
 
 ## Rollback
 

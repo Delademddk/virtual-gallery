@@ -2,8 +2,10 @@
 //
 // The originals in public/audio/narration/ are never modified.
 //
-//   node scripts/process-narration.mjs level
-//     Cleans and levels every narration into public/audio/narration-levelled/.
+//   node scripts/process-narration.mjs level [id ...]
+//     Cleans and levels narrations into public/audio/narration-levelled/: every
+//     one, or only the ids given (e.g. maasai-warriors). Level only new or
+//     changed recordings, so approved files (and their asset versions) stay put.
 //
 //   node scripts/process-narration.mjs sample <id> <music-file> <output-folder> [music-start-seconds]
 //     Builds a review pair for one narration, e.g. mansa-musa:
@@ -80,9 +82,12 @@ function voiceChain(input) {
   return { filter, gain, before };
 }
 
-function level() {
+function level(ids = []) {
   mkdirSync(LEVELLED_DIR, { recursive: true });
-  const files = readdirSync(SOURCE_DIR).filter((f) => f.endsWith(".m4a")).sort();
+  const all = readdirSync(SOURCE_DIR).filter((f) => f.endsWith(".m4a")).sort();
+  const missing = ids.filter((id) => !all.includes(`${id}.m4a`));
+  if (missing.length) throw new Error(`No original in ${SOURCE_DIR} for: ${missing.join(", ")}`);
+  const files = ids.length ? ids.map((id) => `${id}.m4a`) : all;
   console.log(`Target ${TARGET_LUFS} LUFS, ceiling ${CEILING_DBTP} dBTP\n`);
   console.log("file".padEnd(30) + "before    gain     after    peak     limiter touches");
   for (const file of files) {
@@ -159,9 +164,9 @@ function sample(id, music, outDir, musicStart = "0") {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command === "level") level();
+if (command === "level") level(args);
 else if (command === "sample") sample(...args);
 else {
-  console.log("usage: node scripts/process-narration.mjs level | sample <id> <music-file> <output-folder> [music-start-seconds]");
+  console.log("usage: node scripts/process-narration.mjs level [id ...] | sample <id> <music-file> <output-folder> [music-start-seconds]");
   process.exitCode = 1;
 }

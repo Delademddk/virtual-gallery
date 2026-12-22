@@ -73,7 +73,8 @@ const historyTitles = [
 ];
 
 /**
- * Narrations from the Lois-Member-8 branch. The originals are kept unchanged in
+ * Narrations from the Lois-Member-8 branch (eight integrated on 16 Dec 2026, the
+ * other seven, recorded 19 Dec, on 22 Dec; every painting now has one). The originals are kept unchanged in
  * public/audio/narration/; visitors hear the cleaned, evenly levelled copies in
  * public/audio/narration-levelled/ (made by scripts/process-narration.mjs).
  * Guides listed in `withMusic` play the approved mix with a music bed instead,
@@ -84,12 +85,19 @@ const historyTitles = [
  */
 const narrations: Record<string, string> = {
   "painting-1": "african-mask",
+  "painting-2": "battle-of-adwa-1896",
   "painting-3": "benin-brass-plaque",
+  "painting-4": "cave-painting-from-tassili-najjer",
   "painting-5": "dr-kwame-nkrumah",
+  "painting-6": "great-mosque-of-timbuktu",
   "painting-7": "great-pyramid-of-giza",
+  "painting-8": "kuba-cloth-textile",
   "painting-9": "lalibela-rock-hewn-churches",
+  "painting-10": "maasai-warriors",
   "painting-11": "mansa-musa",
+  "painting-12": "ndebele-painted-houses",
   "painting-13": "nelson-mandela",
+  "painting-14": "portrait-of-queen-nzinga",
   "painting-15": "slave-trade-memorial",
 };
 const narrationCredit = "Recording supplied by the AZANIA team. Narrator not yet credited.";

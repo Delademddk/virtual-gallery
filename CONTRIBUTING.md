@@ -75,7 +75,7 @@ Then:
 
 The repository does not use Git LFS. Every binary committed stays in the history forever and makes cloning slower.
 
-- **Very large models stay out of git.** The 68 MB room model is hosted externally (recorded in `src/lib/hostedAssets.json`). Upload a new model under a new, versioned name **before** the pull request that points to it; see [docs/ci-cd.md](docs/ci-cd.md#3d-asset-delivery). GitHub warns above 50 MB and rejects files above 100 MB.
+- **Very large models stay out of git.** The room model (13.7 MB compressed, 68 MB uncompressed) is hosted externally (recorded in `src/lib/hostedAssets.json`). Upload a new model under a new, versioned name **before** the pull request that points to it; see [docs/ci-cd.md](docs/ci-cd.md#3d-asset-delivery). GitHub warns above 50 MB and rejects files above 100 MB.
 - **Optimise before committing:** JPEG images, sensible texture sizes (2048 px or less unless needed), and compressed `.glb` exports.
 - **Only files the website loads belong in `public/`.** Everything in `public/` is publicly downloadable. Source files (`.blend`, `.blend1`, raw renders) should go in `assets/`. Moving the existing `.blend` files there is a **team decision, To be confirmed**.
 - **Do not commit** `.blend1` backups, practice files or test text files.
