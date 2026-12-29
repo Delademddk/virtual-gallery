@@ -1,0 +1,4 @@
+[build]
+  command = "npm run build"
+  # Next.js build output. Overrides the publish directory in the Netlify UI.
+  publish = ".next"
