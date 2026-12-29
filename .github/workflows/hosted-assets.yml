@@ -1,0 +1,54 @@
+# Checks the large files on the external asset host (src/lib/hostedAssets.json):
+# online, the exact recorded upload (size and ETag), readable cross-origin, and
+# a glTF 2 file. Reads about 1 KB per file; never downloads the model.
+# Kept separate from CI so an asset-host outage cannot block unrelated work.
+# See docs/ci-cd.md#3d-asset-delivery.
+name: Hosted assets
+
+on:
+  pull_request:
+    branches: [development, main]
+    paths:
+      - src/lib/hostedAssets.json
+      - src/lib/assets.ts
+      - scripts/check-hosted-assets.mjs
+      - .github/workflows/hosted-assets.yml
+  push:
+    branches: [development, main]
+    paths:
+      - src/lib/hostedAssets.json
+      - src/lib/assets.ts
+      - scripts/check-hosted-assets.mjs
+      - .github/workflows/hosted-assets.yml
+  schedule:
+    - cron: "17 6 * * *" # daily, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-assets-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Hosted model available
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check hosted model URLs
+        run: npm run check:hosted-assets
+        env:
+          # Repository variable (Settings → Secrets and variables → Actions →
+          # Variables): comma-separated site origins, e.g. the staging and
+          # production URLs. Not a secret.
+          SITE_ORIGINS: ${{ vars.SITE_ORIGINS }}
