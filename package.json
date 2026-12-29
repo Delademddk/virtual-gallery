@@ -7,6 +7,7 @@
     "dev": "next dev",
     "prebuild": "node scripts/asset-versions.mjs",
     "build": "next build",
+    "postbuild": "node scripts/offline-manifest.mjs",
     "start": "next start",
     "lint": "eslint",
     "lint:oxlint": "oxlint app src scripts tests",

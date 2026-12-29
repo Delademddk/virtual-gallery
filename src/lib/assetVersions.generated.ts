@@ -71,5 +71,9 @@ export const ASSET_VERSIONS: Record<string, string> = {
   "/audio/narration-levelled/nelson-mandela.m4a": "5f0d1450ad",
   "/audio/narration-levelled/portrait-of-queen-nzinga.m4a": "ba05ad6a37",
   "/audio/narration-levelled/slave-trade-memorial.m4a": "0c6058f499",
-  "/audio/narration-with-music/mansa-musa.m4a": "b0ca00b7b7"
+  "/audio/narration-with-music/mansa-musa.m4a": "b0ca00b7b7",
+  "/audio/music/debussy-arabesque-no-1.m4a": "66393dad08",
+  "/audio/music/evolving-drone.mp3": "88ef2f1718",
+  "/audio/music/gallery-hush.m4a": "35d01fc46f",
+  "/audio/music/satie-gymnopedie-no-1.m4a": "d68554e2af"
 };

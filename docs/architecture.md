@@ -132,7 +132,12 @@ The real-world size of one unit is **To be confirmed** with the modelling team.
 
 **Automatic pauses:** movement stops when the window loses focus, the tab is hidden, or Help, Map or a painting panel opens.
 
-**Selecting an exhibit:** pointing at a painting or artifact (the mouse, or the centre of the view when walking by keyboard or touch) gives it an ochre highlight and shows its name with "Discover its story". Hovering never opens anything. Clicking or tapping it, pressing **Enter**, or using **Exhibits** in the header opens the exhibit view. A press that drags to look around does not count as a click. See section 8.
+**Selecting an exhibit:** there is no crosshair. Pointing at a painting or artifact gives it an ochre highlight and shows a small label with its name and "Discover its story". With a visible cursor, the cursor also turns into a pointer. What counts as pointing depends on the mode:
+- **Mouse-look:** the centre of the view.
+- **Cursor or drag-to-look:** the mouse position.
+- **Keyboard walking with no recent mouse movement:** the centre of the view, so Enter opens what is ahead.
+
+On touch screens nothing is highlighted from the centre; visitors tap the exhibit itself. Hovering never opens anything. Clicking or tapping an exhibit, pressing **Enter**, or using **Exhibits** in the header opens the exhibit view. A press that drags to look around is not a click: a mouse press may move 6 px, and a tap may move 12 px and must last under 0.5 s. See section 8.
 
 ### Collision
 
@@ -184,12 +189,17 @@ The **exhibit view** (`src/components/gallery/ExhibitView.tsx`) is a modal `<dia
 - **Paintings** are shown uncropped, with **Enlarge and zoom** (buttons, wheel, drag and pinch).
 - **Artifacts** open in `ArtifactViewer.tsx`: rotate, zoom, rotate-left/right buttons and **Reset view**. The viewer shows a copy of the same object already loaded in the room, so nothing is downloaded again. It opens from the angle the visitor was looking from, and renders only when something changes. If 3D fails, it falls back to a photo when one exists.
 - **Text** comes from `public/arts-history/` (see [assets-and-blender.md](assets-and-blender.md#exhibit-text-sources-and-audio-guides)). Tabs appear only when they have content.
-- **Audio** (`AudioGuide.tsx`) plays only when the visitor presses Play. It pauses the gallery music and restores it afterwards, and stops when the view closes or the exhibit changes. All fifteen paintings have a recording (see [assets-and-blender.md](assets-and-blender.md#audio-guides)); an exhibit without one shows "Audio guide coming soon".
+- **Audio** (`AudioGuide.tsx`) plays only when the visitor presses Play. It lowers the gallery music to a quiet bed while it speaks (or stops it, for a recording with its own music, or when the visitor chose narration only) and restores it afterwards. It stops when the view closes or the exhibit changes. All fifteen paintings have a recording (see [assets-and-blender.md](assets-and-blender.md#audio-guides)); an exhibit without one shows "Audio guide coming soon".
 - **While the view is open:** walking stops (which releases mouse lock), the guided tour pauses, and the camera is not moved.
 - **Closing** (Escape, ×, or Back to gallery): focus returns to the control that opened the view. Walking resumes in drag-look mode without capturing the mouse. If a tour was running, it stays paused with its controls showing.
 
 ## 9. Audio
 
-`GalleryPreview.tsx` contains an `<audio>` element pointing to `LOCAL_ASSETS.galleryMusic` (`/audio/aexbeats-safe_free-afro-beat-485507.mp3`). The track loops. It starts when the visitor presses Enter, Continue or a map/tour action; browsers only allow audio after a user gesture, and a blocked attempt is ignored silently. It pauses with the gallery's `pause()` (Escape, the Pause button, Map, Help, a lost window focus or a hidden tab). Opening a painting panel does **not** pause the music.
+Music is played by one mixer, `src/lib/galleryAudio.ts`; the rules are pure functions in `src/lib/audioMix.ts` (unit-tested in `tests/galleryAudio.test.mjs`).
 
-There is no volume or mute control in the interface yet. The file comes from the `Lois-Member-8` branch; see [assets-and-blender.md](assets-and-blender.md#audio).
+- **Tracks** are listed in `src/data/music.ts` with credit and licence; the visitor picks one, or none, in **Settings → Sound** (`GallerySettings.tsx`), with volume and mute. Choices are kept in `localStorage` (`src/lib/galleryPreferences.ts`, key `azania:gallery-preferences:v1`). The header has a Sound button for quick mute.
+- **Starts only after interaction:** `galleryAudio.unlock()` runs inside the click or tap that enters the gallery. Volume goes through a Web Audio gain node, because iPhones ignore `audio.volume`.
+- **Plays while** the visitor walks, tours, travels or reads an exhibit; it fades out on the paused controls, Map and Help, and stops when leaving the page.
+- **Audio guides:** music ducks to 20 % (about −14 dB) in 0.35 s while a guide speaks and returns over 1.2 s. A recording with its own music bed (Mansa Musa, `musicBed: true` in `src/data/exhibits.ts`) silences the gallery music instead, so music never doubles. *During audio guides: narration only* stops music for every guide.
+- **Footsteps** (optional) are a short synthesized sound, not a file.
+- The gallery shows the mixer's state as `data-music="full|ducked|off"` on `<main>`; the browser tests read it.

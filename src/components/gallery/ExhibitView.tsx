@@ -8,7 +8,6 @@ import {
   useState,
   type KeyboardEvent,
   type PointerEvent,
-  type RefObject,
 } from "react";
 import {
   ArrowLeft,
@@ -235,13 +234,7 @@ function PaintingVisual({
 
 type TabId = "overview" | "history" | "details";
 
-function ExhibitInfo({
-  exhibit,
-  music,
-}: {
-  exhibit: Exhibit;
-  music: RefObject<HTMLAudioElement | null>;
-}) {
+function ExhibitInfo({ exhibit }: { exhibit: Exhibit }) {
   const [text, setText] = useState<{ data?: ExhibitText; error?: boolean }>({});
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<TabId>("overview");
@@ -395,7 +388,7 @@ function ExhibitInfo({
         )}
       </div>
 
-      {exhibit.audio ? <AudioGuide audio={exhibit.audio} music={music} /> : <AudioComingSoon />}
+      {exhibit.audio ? <AudioGuide audio={exhibit.audio} /> : <AudioComingSoon />}
 
       <details className="exhibit-credits">
         <summary>Credits and sources</summary>
@@ -419,14 +412,12 @@ export default function ExhibitView({
   currentId,
   onChange,
   onClose,
-  music,
 }: {
   /** Exhibits available in the loaded room, in catalogue order. */
   ids: string[];
   currentId: string;
   onChange: (id: string) => void;
   onClose: () => void;
-  music: RefObject<HTMLAudioElement | null>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [zoomed, setZoomed] = useState(false);
@@ -489,7 +480,7 @@ export default function ExhibitView({
             )}
           </div>
           <div className="exhibit-info">
-            <ExhibitInfo key={exhibit.id} exhibit={exhibit} music={music} />
+            <ExhibitInfo key={exhibit.id} exhibit={exhibit} />
           </div>
         </div>
 

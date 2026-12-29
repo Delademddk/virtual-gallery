@@ -19,7 +19,9 @@ Anything in `public/` is served at the site root: `public/images/gallery-interio
 | Room render | `public/images/gallery-interior.jpg` | Homepage "Beyond the frame" |
 | 14 audio guides, cleaned and levelled | `public/audio/narration-levelled/*.m4a` | Exhibit view (Play), matched by exhibit id in `src/data/exhibits.ts` |
 | Mansa Musa audio guide with music (approved 17 Dec 2026) | `public/audio/narration-with-music/mansa-musa.m4a` | Exhibit view (Play); credit shown under the player |
-| Background music (5.7 MB MP3, 256 kbps) | `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` | `/gallery`, via `LOCAL_ASSETS.galleryMusic` |
+| Background music: roaming track, disabled until its licence is confirmed (5.7 MB MP3, 256 kbps) | `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` | `/gallery`, via `src/data/music.ts` |
+| Background music: "Evolving Drone" (1.7 MB MP3) | `public/audio/music/evolving-drone.mp3` | `/gallery`, Settings → Sound |
+| Background music: "Gallery hush" (0.9 MB AAC, 96 s loop) | `public/audio/music/gallery-hush.m4a` | `/gallery`, Settings → Sound |
 | Wordmark font | `public/fonts/bodoni-moda-600.ttf` | Loaded in `app/layout.tsx` |
 
 > `public/images/artifacts/` and `public/images/gallery-entrance-current.jpg` are **not yet committed to git**. Commit them with the code that uses them, or the homepage will show broken images for everyone else.
@@ -46,12 +48,25 @@ Empty placeholder folders (only `.gitkeep`): `public/artworks/`, `public/environ
 
 ### Audio
 
-The background track `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` is loaded through `LOCAL_ASSETS.galleryMusic`.
+Visitors choose the background track in Settings → Sound. The tracks are listed in `src/data/music.ts`, each with its title, credit, licence, a loudness correction (`gain`) and its size in bytes (checked by `npm test`). None is described as traditional or culturally specific.
 
-- **Origin:** Amankwah Lois Nana Ekua added it to the `Lois-Member-8` branch (commit `b7d2a8f`, 8 Dec 2026). It was copied from that branch on its own, without merging the branch.
-- **Licence:** where the track came from and its licence are **To be confirmed**.
-- **To replace it:** keep the same file name, or change `galleryMusic` in `src/lib/assets.ts`. Keep tracks short and compressed; this one is 5.7 MB.
-- **Planned, not built:** a volume or mute control.
+| Track | File | Source and licence | Loudness |
+| --- | --- | --- | --- |
+| Roaming track (**disabled**) | `public/audio/aexbeats-safe_free-afro-beat-485507.mp3` | Added by Amankwah Lois Nana Ekua to the `Lois-Member-8` branch (commit `b7d2a8f`, 8 Dec 2026). Source and licence **To be confirmed**. Listed in Settings as unavailable; it can't be chosen, played or downloaded until confirmed | −15.7 LUFS, played at gain 0.43 |
+| Evolving Drone (last in the default playlist) | `public/audio/music/evolving-drone.mp3` | "Evolving Drone" by indigo.cloud, Freesound 360903, **CC0 1.0** (the same file as the Mansa Musa music bed) | −22.9 LUFS, gain 1 |
+| Gallery hush | `public/audio/music/gallery-hush.m4a` | Made for this project on 28 Dec 2026 with ffmpeg: four quiet sine tones (110, 165, 220 and 277 Hz) that swell slowly, with filtered brown noise. Generated with AI assistance; no samples or third-party material | −19.7 LUFS, gain 0.7 |
+
+- **To add a track:** put a compressed, loop-friendly file in `public/audio/music/`. Add an entry to `MUSIC_TRACKS` with a verified credit and licence; if the licence is unknown, say so and set `licencePending: true`. Set `bytes` to the file size and `gain` so it plays at a similar loudness (about −22 LUFS after gain). Then run `npm run build`, which versions the URL and adds the file to the offline download.
+- **Default and disabled tracks (29 Dec 2026):** the default for new visitors is the gallery playlist (`DEFAULT_MUSIC_TRACK` in `src/lib/galleryPreferences.ts`); a visitor's saved choice, including "No music" and mute, is always kept. A track whose licence isn't confirmed has `disabled` set, with the reason visitors see; `npm test` fails if such a track isn't disabled or is the default. To re-enable the roaming track once its source and licence are confirmed, record them, remove `licencePending` and `disabled`, and rebuild. Visitors who had chosen it get the default.
+- **Offline:** while offline, a track that wasn't downloaded is marked "Not downloaded: unavailable offline" and can't be chosen; if it was the visitor's choice, Settings says so and no music plays. If a track fails to load anyway, the mixer stops trying until the track changes or the connection returns.
+- **Gallery playlist (29 Dec 2026):** "Gallery playlist" in Settings → Sound plays Gymnopédie No. 1 → Première Arabesque → Evolving Drone, then from the start (`GALLERY_PLAYLIST` in `src/data/music.ts`). Each track plays once and the next starts when it ends; a single track chosen on its own repeats instead. The panel under the option shows the current track with its credit and licence, and Previous, Play/Pause and Next. Details:
+  - Music starts only after the visitor enters the gallery or turns music on. Each track is fetched only when it is about to play.
+  - Under an ordinary guide the playlist keeps playing quietly. Mansa Musa's recording has its own music, so the playlist pauses and carries on from the same place afterwards.
+  - There is one music player for the whole visit (`src/lib/galleryAudio.ts`); leaving the gallery stops it.
+  - A track that can't load is skipped and marked in Settings. It isn't tried again until the visitor changes the music or the connection returns.
+  - The choice, volume and mute are remembered on the device. Pause lasts for the visit.
+  - Downloading for offline use with the playlist chosen saves all three tracks (about 9.5 MB). Offline, a playlist track that wasn't downloaded is skipped.
+- **Tracks from YouTube:** never extract audio from YouTube. To add a track the team found there, get the audio file from the rights holder or an official download page, with its title, creator, source URL and the licence terms in writing (including whether it may be used on a public website and how to credit it).
 
 ### Audio guides
 
@@ -185,7 +200,9 @@ The full checklist for the modelling team is in **[blender-lightmap-handoff.md](
 | Gallery room and artifact models | Made by the project team (individual authors **To be confirmed**) |
 | 15 painting images | **To be confirmed.** Many show real artworks, places and people. Source, photographer and licence must be recorded before public release. |
 | Skybox `rural_asphalt_road_4k.jpg` | **To be confirmed** (source and licence not recorded) |
-| Background music `aexbeats-safe_free-afro-beat-485507.mp3` | Added by Amankwah Lois Nana Ekua; original source and licence **To be confirmed** |
+| Background music `aexbeats-safe_free-afro-beat-485507.mp3` | Added by Amankwah Lois Nana Ekua; original source and licence **To be confirmed**. Disabled in the gallery until then |
+| Background music `audio/music/evolving-drone.mp3` | "Evolving Drone" by indigo.cloud, <https://freesound.org/people/indigo.cloud/sounds/360903/>, **CC0 1.0** |
+| Background music `audio/music/gallery-hush.m4a` | Original, generated for the project with ffmpeg (AI-assisted, 28 Dec 2026); no third-party material |
 | Audio guide music bed `freesound-360903-indigo-cloud-evolving-drone.mp3` (in the Mansa Musa guide) | "Evolving Drone" by indigo.cloud, <https://freesound.org/people/indigo.cloud/sounds/360903/>, **CC0 1.0** (public domain dedication; no attribution required). The creator describes it as their own sustained chord made for a sample pack. File is the Freesound high-quality MP3 preview. Credit shown under the Mansa Musa player: *Music: "Evolving Drone" by indigo.cloud (Freesound), CC0.* |
 | Homepage renders | Rendered from the team's models (renderer script was not committed) |
 
@@ -194,3 +211,14 @@ Rules for the team:
 - Record the source URL, author and licence for every third-party image, model or sound **in the same pull request** that adds it, e.g. in a table here.
 - Do not invent provenance or historical descriptions. Current labels are placeholders and say so in the interface.
 - Record AI assistance as required by the course brief.
+
+### User-supplied classical recordings
+
+Two downloaded Ogg recordings were supplied by the user and converted locally to stereo AAC, 128 kbps, 44.1 kHz, fast-start M4A. Original downloads are untouched. No music was fetched from YouTube. They are selectable in Settings → Sound on their own, and open the gallery playlist, the default for new visitors since 29 Dec 2026. Saved visitor choices are kept.
+
+| Track / playback file | Credit and source | Recording terms | Processing |
+| --- | --- | --- | --- |
+| Gymnopédie No. 1 — `public/audio/music/satie-gymnopedie-no-1.m4a` | Erik Satie; piano by Robin Alciatore; Musopen, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) | Recording released into the public domain by Robin Alciatore; Musopen courtesy credit retained | Original measured −25.92 LUFS, −6.83 dBTP; fixed +2.92 dB gain; no cuts or added music |
+| Première Arabesque — `public/audio/music/debussy-arabesque-no-1.m4a` | Claude Debussy; piano by Patrizia Prati, Museum of Romanticism, Madrid, 17 May 2016; [source and permission record](https://commons.wikimedia.org/wiki/File:Claude_Debussy_-_Premi%C3%A8re_Arabesque_-_Patrizia_Prati.ogg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the supplied recording and this converted copy retain that licence. Credit and change notice appear in Sound settings. | Original measured −32.42 LUFS, −14.79 dBTP; fixed +9.42 dB gain; no cuts or added music |
+
+Both target approximately −23 LUFS while preserving the performances' dynamics. Reproduce with ffmpeg using `-af volume=<gain>dB -c:a aac -b:a 128k -ar 44100 -ac 2 -movflags +faststart`. Input is the corresponding user-supplied Ogg above. Runtime volume/ducking uses the existing mixer; neither replaces or modifies Mansa Musa's approved embedded bed. Only the music chosen for an offline download is saved (with the gallery playlist chosen, all three of its tracks); choose the music and update the offline pack before relying on it offline. Source/licence links require internet, but the full textual credit is bundled in the app.

@@ -29,8 +29,12 @@ function findChrome() {
 /** True when WebGL is rendered in software (CI runners have no GPU): a few frames per second at most. */
 export const softwareRendering = (process.env.BROWSER_GL ?? (process.platform === "linux" ? "software" : "gpu")) === "software";
 
-export async function launch({ headless = true, extra = [] } = {}) {
-  const profile = mkdtempSync(join(tmpdir(), "azania-chrome-"));
+/**
+ * `profile`: a Chrome profile folder to reuse (kept on close), so a test can
+ * quit the browser and open it again with the same saved site data.
+ */
+export async function launch({ headless = true, extra = [], profile: reuse = null } = {}) {
+  const profile = reuse ?? mkdtempSync(join(tmpdir(), "azania-chrome-"));
   const software = softwareRendering;
   const args = [
     "--remote-debugging-port=0",
@@ -56,6 +60,8 @@ export async function launch({ headless = true, extra = [] } = {}) {
   let port;
   let stderr = "";
   for (let attempt = 1; attempt <= 2 && !port; attempt++) {
+    // A reused profile still holds the last run's port: forget it.
+    rmSync(join(profile, "DevToolsActivePort"), { force: true });
     stderr = "";
     proc = spawn(findChrome(), args, { stdio: ["ignore", "ignore", "pipe"] });
     proc.stderr.on("data", (chunk) => {
@@ -103,10 +109,30 @@ export async function launch({ headless = true, extra = [] } = {}) {
       else resolve(msg.result);
     } else if (msg.method) listeners.forEach((listener) => listener(msg));
   };
+  // If Chrome goes away (a crash, or killed), fail whatever is waiting on it
+  // instead of hanging the run forever.
+  let gone = null;
+  const failAll = (reason) => {
+    gone ??= reason;
+    for (const { reject } of pending.values()) reject(new Error(gone));
+    pending.clear();
+  };
+  ws.onclose = () => failAll("Chrome's DevTools connection closed");
+  proc.on("exit", (code, signal) => failAll(`Chrome exited (code ${code}, signal ${signal})`));
+  const COMMAND_TIMEOUT = 3 * 60 * 1000;
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (gone) return reject(new Error(gone));
       const n = ++id;
-      pending.set(n, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!pending.delete(n)) return;
+        reject(new Error(`${method}: no answer from Chrome after ${COMMAND_TIMEOUT / 1000} s`));
+      }, COMMAND_TIMEOUT);
+      timer.unref?.();
+      pending.set(n, {
+        resolve: (value) => (clearTimeout(timer), resolve(value)),
+        reject: (error) => (clearTimeout(timer), reject(error)),
+      });
       ws.send(JSON.stringify({ id: n, method, params }));
     });
   const logs = [];
@@ -174,6 +200,7 @@ export async function launch({ headless = true, extra = [] } = {}) {
       proc.kill();
       await Promise.race([exited, sleep(5000)]);
       if (proc.exitCode === null) proc.kill("SIGKILL");
+      if (reuse) return;
       try {
         rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       } catch (error) {

@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Headphones, Pause, Play, RotateCcw } from "lucide-react";
 import type { ExhibitAudio } from "@/src/data/exhibits";
+import { galleryAudio } from "@/lib/galleryAudio";
+import { useGalleryPreferences } from "@/src/hooks/useGalleryPreferences";
+import { resolveMusic } from "@/src/data/music";
 
 function clock(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -27,43 +30,44 @@ export function AudioComingSoon() {
  * another pauses this one.
  */
 let activeNarration: HTMLAudioElement | null = null;
-/** Whether gallery music was playing when narration paused it. */
-let musicWasPlaying = false;
-
-/**
- * Call when the gallery itself pauses its music, so a narration that ends or
- * closes afterwards does not start the music again.
- */
-export function forgetNarrationMusic() {
-  musicWasPlaying = false;
-}
 
 /**
  * Narration for one exhibit. Nothing loads or plays until the visitor presses
- * Play. Gallery music pauses while the narration plays and resumes afterwards
- * if it was playing before. Unmounting (closing the view or changing exhibit)
- * stops the narration.
+ * Play. While it plays, the gallery mixer (src/lib/galleryAudio.ts) lowers the
+ * background music to a quiet bed, or stops it for a recording that has its
+ * own music, and restores it afterwards. Unmounting (closing the view or
+ * changing exhibit) stops the narration.
  */
-export default function AudioGuide({
-  audio,
-  music,
-}: {
-  audio: ExhibitAudio;
-  music: RefObject<HTMLAudioElement | null>;
-}) {
+export default function AudioGuide({ audio }: { audio: ExhibitAudio }) {
   const player = useRef<HTMLAudioElement>(null);
+  const release = useRef<(() => void) | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+  const preferences = useGalleryPreferences();
+  const music = resolveMusic(preferences.musicTrack);
+  const track = music.tracks[0];
+  const backgroundNote = audio.musicBed
+    ? "This recording has its own music, so the gallery music pauses while it plays and carries on from the same place afterwards."
+    : music.kind === "none" || preferences.musicMuted
+      ? "Narration only: gallery music is off."
+      : preferences.narrationBackground === "narration-only"
+        ? "Narration only: the gallery music pauses while it plays."
+        : music.kind === "playlist"
+          ? "The gallery playlist plays quietly underneath."
+          : `“${track.title}” plays quietly underneath.`;
 
-  const restoreMusic = useCallback(() => {
-    if (!musicWasPlaying) return;
-    // Another narration has taken over and keeps the music paused.
-    if (activeNarration && activeNarration !== player.current && !activeNarration.paused) return;
-    musicWasPlaying = false;
-    void music.current?.play().catch(() => undefined);
-  }, [music]);
+  const speechStopped = useCallback(() => {
+    release.current?.();
+    release.current = null;
+  }, []);
+  const speechStarted = useCallback(() => {
+    if (release.current) return;
+    release.current = galleryAudio.narration(
+      audio.musicBed ? "speech-with-music-bed" : "speech",
+    );
+  }, [audio.musicBed]);
 
   useEffect(() => {
     const element = player.current;
@@ -73,20 +77,18 @@ export default function AudioGuide({
       // element (Strict Mode, preserved state), so the source must stay.
       element.pause();
       if (activeNarration === element) activeNarration = null;
-      restoreMusic();
+      speechStopped();
     };
-  }, [restoreMusic]);
+  }, [speechStopped]);
 
   const play = async () => {
     const element = player.current;
     if (!element) return;
     if (activeNarration && activeNarration !== element) activeNarration.pause();
     activeNarration = element;
-    const background = music.current;
-    if (background && !background.paused) {
-      musicWasPlaying = true;
-      background.pause();
-    }
+    // Inside the visitor's click: lets the quiet music bed start on iOS too.
+    galleryAudio.unlock();
+    speechStarted();
     // After a failed load the element stays in its error state until reloaded.
     if (element.error) element.load();
     if (element.readyState < 3) setStatus("loading");
@@ -97,7 +99,7 @@ export default function AudioGuide({
       if (error instanceof DOMException && error.name === "AbortError") return;
       setStatus("error");
       setPlaying(false);
-      restoreMusic();
+      speechStopped();
     }
   };
 
@@ -107,17 +109,20 @@ export default function AudioGuide({
         ref={player}
         src={audio.src}
         preload="none"
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          speechStarted();
+        }}
         onPlaying={() => setStatus("idle")}
         onWaiting={() => setStatus("loading")}
         onCanPlay={() => setStatus((current) => (current === "loading" ? "idle" : current))}
         onPause={() => {
           setPlaying(false);
-          restoreMusic();
+          speechStopped();
         }}
         onEnded={() => {
           setPlaying(false);
-          restoreMusic();
+          speechStopped();
         }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
@@ -128,7 +133,7 @@ export default function AudioGuide({
         onError={() => {
           setStatus("error");
           setPlaying(false);
-          restoreMusic();
+          speechStopped();
         }}
       />
       <div className="exhibit-audio__row">
@@ -180,6 +185,9 @@ export default function AudioGuide({
           : status === "error"
             ? "The audio guide couldn’t play. Please try again."
             : ""}
+      </p>
+      <p className="exhibit-audio__note">
+        {backgroundNote} <span>Change this in Settings → Sound.</span>
       </p>
       {audio.transcript ? (
         <details className="exhibit-transcript">

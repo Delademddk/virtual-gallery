@@ -17,6 +17,11 @@ export type ExhibitAudio = {
   src: string;
   transcript?: string;
   credit?: string;
+  /**
+   * The recording already contains music (an approved mix). The gallery's
+   * background music then stops while it plays, so two pieces never overlap.
+   */
+  musicBed?: boolean;
 };
 
 export type Exhibit = {
@@ -115,7 +120,12 @@ function narrationFor(id: string, historyFile: string | undefined): ExhibitAudio
     return undefined;
   }
   const music = withMusic[file];
-  if (music) return { src: versioned(`/audio/narration-with-music/${file}.m4a`), credit: `${narrationCredit} ${music}` };
+  if (music)
+    return {
+      src: versioned(`/audio/narration-with-music/${file}.m4a`),
+      credit: `${narrationCredit} ${music}`,
+      musicBed: true,
+    };
   return { src: versioned(`/audio/narration-levelled/${file}.m4a`), credit: narrationCredit };
 }
 
@@ -182,6 +192,11 @@ export function findExhibit(id: string) {
   return exhibits.find((item) => item.id === id);
 }
 
+/** URL of an exhibit's arts-history text (also saved by the offline download). */
+export function exhibitTextUrl(file: string) {
+  return versioned(`/arts-history/${file}.txt`);
+}
+
 /** Parsed text of an arts-history file. */
 export type ExhibitText = { title: string; paragraphs: string[] };
 
@@ -190,7 +205,7 @@ const textCache = new Map<string, Promise<ExhibitText>>();
 export function loadExhibitText(file: string): Promise<ExhibitText> {
   let pending = textCache.get(file);
   if (!pending) {
-    pending = fetch(versioned(`/arts-history/${file}.txt`))
+    pending = fetch(exhibitTextUrl(file))
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.text();

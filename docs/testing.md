@@ -4,16 +4,16 @@ How to check AZANIA before submitting a change. Commands were verified on 17 Dec
 
 ## Automated checks
 
-| Command | What it checks | Status (17 Dec 2026) |
+| Command | What it checks | Status (28 Dec 2026) |
 | --- | --- | --- |
 | `npm run build` | Production build and TypeScript | Passes |
 | `npm run typecheck` | TypeScript only (faster) | Passes |
 | `npm run lint:oxlint` | Lint (`app`, `src`, `scripts`, `tests`) | Passes, 0 warnings |
 | `npm run check:asset-versions` | `src/lib/assetVersions.generated.ts` is committed and current | Passes |
 | `npm run check:hosted-assets` | The hosted model is online, is the recorded upload (size, ETag), is readable cross-origin and is glTF 2; downloads about 1 KB | Passes |
-| `npm run test:browser` | Browser tests: audio guides and onboarding, desktop and phone (needs a running build; see [ci-cd.md](ci-cd.md#running-the-checks-locally)) | Passes with GPU rendering; with software rendering (CI) the 10 camera-movement checks are skipped |
+| `npm run test:browser` | Browser tests, desktop and phone (needs a running production build; see [ci-cd.md](ci-cd.md#running-the-checks-locally)): `layout` (controls never overlap, exhibit text never runs off screen and Close stays visible, hint, Settings, FOV, turning the phone while walking, reading and on the map), `selection` (no crosshair: tapping or clicking an exhibit opens it, dragging or a long press doesn't, the mouse-look label appears only on a target, Enter, Exhibits and Next), `onboarding`, `audio` (guides, ducking, no double music), `playlist` (the gallery playlist: starts only after entering, order and repeat, Previous/Play-Pause/Next, credits, ducking, pausing and resuming in place for Mansa Musa, one player, a failed track skipped without retries, remembered choice and volume), `offline` (download, then reopen with the network cut) | All pass with GPU rendering (29 Dec 2026). With software rendering (CI) the camera-movement checks are skipped, and so are the selection checks that aim at the portrait bust, which the CI fixture room doesn't contain. Simulated touches carry their own timestamps, as a touch screen's do: without them Chrome stamps the time it handled each event, which lags while the 3D view is drawing, so a quick tap could read as a long press. Chrome sometimes ignores the offline suite's 4 MB test storage quota; that check is then reported as skipped |
 | `npm run lint` | ESLint | **Fails to start:** `eslint.config.mjs` imports `eslint-config-next/core-web-vitals`, which the installed `eslint-config-next@15` does not provide. To be fixed by the team. |
-| `npm test` | 20 unit tests: collision and routes (`tests/navigation.test.mjs`) and the model cache (`tests/galleryAssetManager.test.mjs`) | Passes on Node 22. **Fails on Node 20** with `ERR_UNKNOWN_FILE_EXTENSION ".ts"`, because the tests import TypeScript files directly. Use Node 22.18 or newer (`.nvmrc`). |
+| `npm test` | 58 unit tests: collision and routes, the model cache, the offline download (`offlinePack`), music and preferences (`galleryAudio`), walking feel (`walking`) and the accent light (`accentLight`) | Passes on Node 22. **Fails on Node 20** with `ERR_UNKNOWN_FILE_EXTENSION ".ts"`, because the tests import TypeScript files directly. Use Node 22.18 or newer (`.nvmrc`). |
 
 There are no automated visual or accessibility tests yet.
 
@@ -124,7 +124,11 @@ All recorded testing so far used **browser viewports or emulation, not real phon
 | Firefox and Safari desktop | **Outstanding** |
 | Screen reader pass (VoiceOver or NVDA) | **Outstanding** |
 | Browser zoom and text scaling | **Outstanding** |
-| Background music on real phones (autoplay rules, iOS silent switch, volume) | **Outstanding** |
+| Background music on real phones (autoplay rules, iOS silent switch, volume slider, ducking under guides) | **Outstanding** |
+| Offline download on a real phone (iPhone Safari and Home Screen, Android Chrome): download, airplane mode, reopen | **Outstanding** (passes in desktop and phone emulation) |
+| Real rotation with toolbars and a notch or camera cut-out | **Outstanding** (emulated sizes pass) |
+| Walking sway and footsteps feel, and frame rate, on a mid-range phone | **Outstanding** |
+| Accent light cost on a mid-range phone | **Outstanding** |
 
 Record results in `docs/qa/` with the date, device, browser and what passed or failed.
 

@@ -64,7 +64,10 @@ GitHub Actions runs these checks on every pull request into `development` or `ma
 | 14 artifact models on plinths and 15 wall paintings with information panels | Complete, but labels, descriptions and credits are **placeholders** |
 | Skybox seen through the skylights | Complete |
 | Lighting | **Prototype**: exported Blender lights are scaled down for the web preview |
-| Background music | Complete: loops after Enter and pauses with the gallery. **Licence To be confirmed** |
+| Background music and sound settings | Complete: the gallery playlist (the default: Satie, Debussy, Evolving Drone, repeating), single tracks or no music, volume, mute and credits in Settings → Sound; quieter under audio guides, paused for Mansa Musa. The roaming track is disabled until its licence is confirmed |
+| Offline access | Complete: optional download in Settings → Offline, with size, progress, retry, update and removal. See [docs/offline.md](docs/offline.md) |
+| Field of view, walking sway, footsteps, stable camera | Complete: Settings → View and walking; sway is off with reduced motion |
+| Moving accent light | **Prototype** on the portrait bust only, for review before wider use |
 | Baked lightmaps | **Not connected**: images exist in `public/textures/lightmaps/` and are waiting on a matching Blender export |
 | Mouse-lock look | **Code present but not enabled** by the current interface |
 | Audio guides and transcripts, verified exhibit captions, cube-map reflections, refraction, deployment | **Planned** |
@@ -74,7 +77,7 @@ GitHub Actions runs these checks on every pull request into `development` or `ma
 Known limitations:
 
 - Exhibit names follow the team's filenames. **Historical descriptions, attribution and image rights have not been verified.** No cultural provenance has been inferred.
-- The gallery model is **13.7 MB** (meshopt-compressed) and is downloaded from a hosted server, then kept in the browser's Cache Storage for seven days (see [docs/gallery-asset-cache.md](docs/gallery-asset-cache.md)). There is no local fallback: if the download fails, the gallery shows an error with Try again.
+- The gallery model is **13.7 MB** (meshopt-compressed) and is downloaded from a hosted server, then kept in the browser's Cache Storage for seven days (see [docs/gallery-asset-cache.md](docs/gallery-asset-cache.md)). If the download fails, the gallery shows an error with Try again, unless the visitor saved an offline copy ([docs/offline.md](docs/offline.md)).
 - Layout has been tested in browser viewports only. **Physical phone and tablet testing is still outstanding.**
 - Deployment: **To be confirmed.** CI is set up; no hosting provider is connected yet. The remaining setup is listed in [docs/ci-cd.md](docs/ci-cd.md#manual-setup-checklist).
 - Project licence: **To be confirmed.** There is no `LICENSE` file.

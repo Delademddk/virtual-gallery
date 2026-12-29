@@ -33,8 +33,11 @@ try {
   // would need Escape to reach the toolbar, and Escape pauses the music).
   await realClick(byText(mobile ? "/^start exploring$/i" : "/^use drag-to-look$/i"));
   await b.sleep(1500);
-  const music = `document.querySelector('main.gallery-page > audio')`;
-  check("gallery music starts after entering (user gesture)", await b.eval(`!${music}.paused`));
+  // The mixer (src/lib/galleryAudio.ts) reports its state on the gallery:
+  // "full", "ducked" (quiet, under speech) or "off".
+  const music = `document.querySelector('main.gallery-page').dataset.music`;
+  const musicIs = (level, timeout = 3000) => b.waitFor(`${music} === '${level}'`, timeout).then(() => true, () => false);
+  check("gallery music starts after entering (user gesture)", await musicIs("full", 8000), await b.eval(music));
   const narrationBefore = requests.filter((u) => /narration/.test(u)).length;
   check("no narration downloaded on gallery open", narrationBefore === 0, `${narrationBefore} requests`);
 
@@ -100,7 +103,7 @@ try {
   await b.waitFor(`!${audio}.paused && ${audio}.currentTime > 0.3`, 15000);
   check("Play starts narration", true);
   check("only the requested file downloaded", requests.filter((u) => /narration/.test(u)).every((u) => /mansa-musa/.test(u)));
-  check("gallery music paused during narration", await b.eval(`${music}.paused`));
+  check("Mansa Musa (its own music bed): gallery music stops, no double music", await musicIs("off"));
   check("Mansa Musa shows the music credit", await b.eval(`/Evolving Drone.*indigo\\.cloud.*CC0/.test(document.body.innerText)`));
   const shownDuration = await b.eval(`document.querySelector('dialog[open] .exhibit-audio__time').textContent`);
   check("duration shown", /\/ 0:5\d/.test(shownDuration), shownDuration);
@@ -118,17 +121,17 @@ try {
   await realClick(play);
   await b.sleep(400);
   check("Pause pauses narration", await b.eval(`${audio}.paused`));
-  check("music restored after pausing narration", await b.eval(`!${music}.paused`));
+  check("music restored after pausing narration", await musicIs("full"));
   await realClick(`document.querySelector('dialog[open] .exhibit-audio__replay')`);
   await b.sleep(800);
   const rt = await b.eval(`${audio}.currentTime`);
   check("Replay restarts from the beginning", !(await b.eval(`${audio}.paused`)) && rt < 2, rt.toFixed(2));
-  check("music paused again during replay", await b.eval(`${music}.paused`));
+  check("music stops again during replay", await musicIs("off"));
   // Seek near the end and let it finish.
   await b.eval(`${audio}.currentTime = ${audio}.duration - 0.6`);
   await b.waitFor(`${audio}.ended`, 5000);
   await b.sleep(300);
-  check("music restored when narration ends", await b.eval(`!${music}.paused`));
+  check("music restored when narration ends", await musicIs("full"));
 
   // Switch exhibits during narration.
   await realClick(play);
@@ -136,19 +139,20 @@ try {
   const before = await b.eval(`${audio}.getAttribute('src')`);
   await realClick(byText("/^Next ·/"));
   await b.sleep(500);
-  const playingAudios = await b.eval(`[...document.querySelectorAll('audio')].filter(a => !a.paused && a !== ${music}).length`);
+  const playingAudios = await b.eval(`[...document.querySelectorAll('audio')].filter(a => !a.paused).length`);
   check("switching exhibit stops narration", playingAudios === 0, `still playing: ${playingAudios}; was ${before.replace(/\?.*/, "")}`);
-  check("music restored after switching", await b.eval(`!${music}.paused`));
+  check("music restored after switching", await musicIs("full"));
 
   // Closing during narration.
   await goTo("Nelson Mandela");
   await realClick(play);
   await b.waitFor(`!${audio}.paused`, 10000);
   check("second recording plays (Nelson Mandela)", true);
+  check("ordinary guide: music ducked to a quiet bed, not stopped", await musicIs("ducked"));
   await realClick(`document.querySelector('[aria-label="Close exhibit view"]')`);
   await b.sleep(500);
-  check("closing exhibit stops narration", await b.eval(`[...document.querySelectorAll('audio')].filter(a => !a.paused && a !== ${music}).length === 0`));
-  check("music restored after closing", await b.eval(`!${music}.paused`));
+  check("closing exhibit stops narration", await b.eval(`[...document.querySelectorAll('audio')].filter(a => !a.paused).length === 0`));
+  check("music restored after closing", await musicIs("full"));
 
   // Load error, then recovery.
   await b.send("Fetch.enable", { patterns: [{ urlPattern: "*benin-brass-plaque*" }] });
@@ -175,7 +179,7 @@ try {
     () => check("network failure shows the error message", true),
     () => check("network failure shows the error message", false, "no message"),
   );
-  check("music not left paused after a failed load", await b.eval(`!${music}.paused`));
+  check("music not left ducked after a failed load", await musicIs("full"));
   block = false;
   await realClick(play);
   await b.waitFor(`!${audio}.paused && ${audio}.currentTime > 0.2`, 10000).then(
@@ -227,12 +231,12 @@ try {
     const t = (await b.eval(`${audio}.currentTime`)) ?? 0;
     const shown = await b.eval(`document.querySelector('dialog[open] .exhibit-audio__time').textContent`);
     check(`${title}: plays, seeks to 60%`, ok && d > 30 && t > d * 0.5 && t < d * 0.75 && !(await b.eval(`${audio}.paused`)), `${t.toFixed(1)} of ${d.toFixed(1)} s, shows ${shown}`);
-    check(`${title}: music paused while it plays`, await b.eval(`${music}.paused`));
+    check(`${title}: music ducked while it plays`, await musicIs("ducked"));
     const nextLink = (await b.eval(`!!${byText("/^Next ·/")}`)) ? "/^Next ·/" : "/^Previous ·/";
     await b.eval(`${byText(nextLink)}.click()`);
     await b.sleep(500);
-    const playing = await b.eval(`[...document.querySelectorAll('audio')].filter(a => !a.paused && a !== ${music}).length`);
-    check(`${title}: switching stops it and restores music`, playing === 0 && (await b.eval(`!${music}.paused`)), `still playing: ${playing}`);
+    const playing = await b.eval(`[...document.querySelectorAll('audio')].filter(a => !a.paused).length`);
+    check(`${title}: switching stops it and restores music`, playing === 0 && (await musicIs("full")), `still playing: ${playing}`);
   }
   await realClick(`document.querySelector('[aria-label="Close exhibit view"]')`);
   await b.sleep(400);

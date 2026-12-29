@@ -6,6 +6,15 @@ import { buildCollisionWorld } from "../collision/world";
 import { markGallery, timeGallery } from "@/lib/galleryTiming";
 import { createRoutePlanner } from "./routes";
 import {
+  advanceGait,
+  approachVelocity,
+  physicsSteps,
+  STILL_GAIT,
+  WALK_SPEED,
+  type GaitState,
+  type Velocity,
+} from "./walking";
+import {
   resolveTourStops,
   captureStopThumbnails,
   type TourStop,
@@ -44,6 +53,10 @@ const HOVER_DISABLED =
 const EXHIBIT_REACH = 8;
 /** A press that moves further than this (px) is a drag to look, not a click. */
 const CLICK_SLOP = 6;
+/** Fingers wobble more than a mouse: a tap may move this far (px)… */
+const TAP_SLOP = 12;
+/** …and must be shorter than this (ms); a longer press is looking around. */
+const TAP_TIME = 500;
 
 export type NavigationInput = {
   move: { x: number; y: number };
@@ -68,6 +81,11 @@ export function FirstPerson({
   onArrive,
   onTravelError,
   onPosition,
+  fov = 65,
+  sway = false,
+  stableTravel = false,
+  onFootstep,
+  onActivity,
 }: {
   world: RefObject<THREE.Group | null>;
   input: RefObject<NavigationInput>;
@@ -87,8 +105,18 @@ export function FirstPerson({
   onArrive?: (stopId: string, kind: TravelRequest["kind"]) => void;
   onTravelError?: (message: string) => void;
   onPosition?: (position: [number, number, number]) => void;
+  /** Vertical field of view in degrees (Settings → View). */
+  fov?: number;
+  /** Subtle walking sway; already off for a stable camera and reduced motion. */
+  sway?: boolean;
+  /** Guided moves cut straight to the stop instead of gliding there. */
+  stableTravel?: boolean;
+  /** A foot lands while walking (0–1 strength). Never while standing still. */
+  onFootstep?: (strength: number) => void;
+  /** The visitor walked or looked around (once each per exploring session). */
+  onActivity?: (kind: "move" | "look") => void;
 }) {
-  const { camera, gl, scene } = useThree();
+  const { camera, gl, scene, invalidate } = useThree();
   const collision = useRef<ReturnType<typeof buildCollisionWorld> | null>(null);
   const planner = useRef<ReturnType<typeof createRoutePlanner> | null>(null);
   const catalog = useRef<TourStop[]>([]);
@@ -110,10 +138,39 @@ export function FirstPerson({
   const direction = useRef(new THREE.Vector3());
   const raycaster = useRef(new THREE.Raycaster());
   const pointer = useRef<{ x: number; y: number; time: number } | null>(null);
-  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  // Where and when the last press started, and how long it lasted. Times are
+  // the events' own timestamps, so a busy frame can't make a tap look long.
+  const pressedAt = useRef<{ x: number; y: number; time: number; held: number } | null>(null);
+  // How the visitor last pressed the scene. On touch there is nothing to aim
+  // with (no crosshair): exhibits are tapped directly, so nothing is
+  // highlighted from the centre of the view.
+  const lastPointer = useRef<string>(
+    typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches
+      ? "touch"
+      : "mouse",
+  );
   const hovered = useRef<string | null>(null);
   const hoverElapsed = useRef(0);
   const ndc = useRef(new THREE.Vector2());
+  const velocity = useRef<Velocity>({ x: 0, z: 0 });
+  const gait = useRef<GaitState>(STILL_GAIT);
+  /** Sway currently added to the camera (removed again at every frame start). */
+  const applied = useRef({ lift: 0, roll: 0 });
+  const activity = useRef({ moved: 0, move: false, look: false });
+  const before = useRef(new THREE.Vector3());
+
+  useEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    // A paused gallery renders on demand: show the new view straight away.
+    invalidate();
+  }, [camera, fov, invalidate]);
+
+  // Each exploring session reports its first walk and first look once.
+  useEffect(() => {
+    if (walking) activity.current = { moved: 0, move: false, look: false };
+  }, [walking]);
 
   /** The exhibit under a screen point (normalised device coordinates), if any. */
   function pickExhibit(point: THREE.Vector2) {
@@ -127,6 +184,9 @@ export function FirstPerson({
     if (id === hovered.current) return;
     hovered.current = id;
     setHighlight(id);
+    // With a visible cursor, show that the exhibit under it can be opened.
+    gl.domElement.style.cursor =
+      id && document.pointerLockElement !== gl.domElement ? "pointer" : "";
     onHover?.(id);
   }
 
@@ -195,6 +255,7 @@ export function FirstPerson({
     }
     if (
       travel.kind === "jump" ||
+      stableTravel ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       camera.position.set(...stop.position);
@@ -215,6 +276,9 @@ export function FirstPerson({
       return;
     }
     autopilot.current = { stop, path, index: 0, stall: 0 };
+    // stableTravel is read when a new trip starts; changing it mid-trip must
+    // not restart the trip.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera, travel, onArrive, onTravelError, onPosition]);
 
   useEffect(() => {
@@ -310,7 +374,8 @@ export function FirstPerson({
       canvas.setPointerCapture(e.pointerId);
     }
     function down(e: PointerEvent) {
-      pressedAt.current = { x: e.clientX, y: e.clientY };
+      pressedAt.current = { x: e.clientX, y: e.clientY, time: e.timeStamp, held: 0 };
+      lastPointer.current = e.pointerType;
       if (!walking || document.pointerLockElement === canvas || e.button !== 0)
         return;
       // A press on an exhibit is a request to open it, not to capture the
@@ -348,17 +413,22 @@ export function FirstPerson({
       drag.current.y = e.clientY;
     }
     function up(e: PointerEvent) {
+      if (pressedAt.current) pressedAt.current.held = e.timeStamp - pressedAt.current.time;
       if (drag.current?.id === e.pointerId) drag.current = null;
     }
     function interact(e: MouseEvent) {
       if (!walking || !onSelect) return;
       const point = new THREE.Vector2(0, 0);
       if (document.pointerLockElement !== canvas) {
-        // Ignore the click that ends a drag to look around.
+        // Ignore the click that ends a drag to look around. A touch counts as
+        // a tap only if it is short and barely moves.
         const start = pressedAt.current;
+        const touch = lastPointer.current !== "mouse";
         if (
           !start ||
-          Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_SLOP
+          Math.hypot(e.clientX - start.x, e.clientY - start.y) >
+            (touch ? TAP_SLOP : CLICK_SLOP) ||
+          (touch && start.held > TAP_TIME)
         )
           return;
         const box = canvas.getBoundingClientRect();
@@ -432,27 +502,40 @@ export function FirstPerson({
     [gl],
   );
 
+  /** Removes the sway offset, so every calculation sees the true eye position. */
+  function removeSway() {
+    if (applied.current.lift !== 0) camera.position.y -= applied.current.lift;
+    if (applied.current.roll !== 0) camera.rotation.z -= applied.current.roll;
+    applied.current.lift = 0;
+    applied.current.roll = 0;
+  }
   useFrame((_, delta) => {
     if (!collision.current) return;
+    removeSway();
     // Hover: the mouse position while it is over the canvas, otherwise the
-    // centre of the view (keyboard walking, touch and mouse lock).
+    // centre of the view (mouse lock, and keyboard walking so Enter can open
+    // what is ahead). Touch has no hover: exhibits are tapped directly.
     hoverElapsed.current += delta;
     if (walking && !HOVER_DISABLED && hoverElapsed.current > 0.1) {
       hoverElapsed.current = 0;
       rememberViewpoint(camera.position);
-      const recent =
-        pointer.current &&
-        !drag.current &&
-        document.pointerLockElement !== gl.domElement &&
-        performance.now() - pointer.current.time < 4000;
-      if (recent && pointer.current) {
-        const box = gl.domElement.getBoundingClientRect();
-        ndc.current.set(
-          ((pointer.current.x - box.left) / box.width) * 2 - 1,
-          -((pointer.current.y - box.top) / box.height) * 2 + 1,
-        );
-      } else ndc.current.set(0, 0);
-      setHovered(pickExhibit(ndc.current));
+      const locked = document.pointerLockElement === gl.domElement;
+      if (lastPointer.current !== "mouse" && !locked) setHovered(null);
+      else {
+        const recent =
+          pointer.current &&
+          !drag.current &&
+          !locked &&
+          performance.now() - pointer.current.time < 4000;
+        if (recent && pointer.current) {
+          const box = gl.domElement.getBoundingClientRect();
+          ndc.current.set(
+            ((pointer.current.x - box.left) / box.width) * 2 - 1,
+            -((pointer.current.y - box.top) / box.height) * 2 + 1,
+          );
+        } else ndc.current.set(0, 0);
+        setHovered(pickExhibit(ndc.current));
+      }
     }
     reportElapsed.current += delta;
     if (
@@ -465,6 +548,8 @@ export function FirstPerson({
     }
     const auto = autopilot.current;
     if (auto && touring) {
+      velocity.current = { x: 0, z: 0 };
+      gait.current = STILL_GAIT;
       const point = auto.path[auto.index];
       const before = camera.position.distanceTo(point);
       const step = Math.min(2.8 * Math.min(delta, 0.05), before);
@@ -517,8 +602,16 @@ export function FirstPerson({
       }
       return;
     }
-    if (!walking) return;
+    if (!walking) {
+      velocity.current = { x: 0, z: 0 };
+      gait.current = STILL_GAIT;
+      return;
+    }
     const look = input.current.look;
+    if ((look.x !== 0 || look.y !== 0) && !activity.current.look) {
+      activity.current.look = true;
+      onActivity?.("look");
+    }
     orientation.current.yaw -= look.x * 0.0025;
     orientation.current.pitch = THREE.MathUtils.clamp(
       orientation.current.pitch - look.y * 0.0025,
@@ -546,11 +639,52 @@ export function FirstPerson({
       x /= magnitude;
       z /= magnitude;
     }
+    // Where the visitor wants to go, in world space, at walking speed.
     direction.current
       .set(x, 0, z)
       .applyAxisAngle(THREE.Object3D.DEFAULT_UP, orientation.current.yaw)
-      .multiplyScalar(2.6 * Math.min(delta, 0.05));
-    collision.current.move(camera.position, direction.current);
+      .multiplyScalar(WALK_SPEED);
+    const target = { x: direction.current.x, z: direction.current.z };
+    // Fixed small steps: the same speed and the same collision accuracy on a
+    // 30 Hz phone as on a 120 Hz monitor.
+    const { count, dt } = physicsSteps(delta);
+    before.current.copy(camera.position);
+    for (let i = 0; i < count; i++) {
+      velocity.current = approachVelocity(velocity.current, target, dt);
+      if (velocity.current.x === 0 && velocity.current.z === 0) continue;
+      const start = camera.position.clone();
+      direction.current.set(velocity.current.x * dt, 0, velocity.current.z * dt);
+      collision.current.move(camera.position, direction.current);
+      // Walking into a wall stops that part of the motion: no stored momentum.
+      velocity.current = {
+        x: (camera.position.x - start.x) / dt,
+        z: (camera.position.z - start.z) / dt,
+      };
+    }
+    const frame = count * dt;
+    const travelled = Math.hypot(
+      camera.position.x - before.current.x,
+      camera.position.z - before.current.z,
+    );
+    if (!activity.current.move) {
+      activity.current.moved += travelled;
+      if (activity.current.moved > 0.6) {
+        activity.current.move = true;
+        onActivity?.("move");
+      }
+    }
+    // Sway and footsteps follow the real movement, after collision.
+    if (frame > 0) {
+      const result = advanceGait(gait.current, travelled / frame, frame, sway || Boolean(onFootstep));
+      gait.current = result.state;
+      if (sway) {
+        applied.current.lift = result.lift;
+        applied.current.roll = result.roll;
+        camera.position.y += result.lift;
+        camera.rotation.z = result.roll;
+      }
+      if (result.footstep) onFootstep?.(result.strength);
+    }
   });
   return null;
 }

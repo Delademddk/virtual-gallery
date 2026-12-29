@@ -31,11 +31,12 @@ function poolUniforms() {
   };
 }
 
-function addPools(material: THREE.MeshStandardMaterial) {
+export type PoolUniforms = ReturnType<typeof poolUniforms>;
+
+function addPools(material: THREE.MeshStandardMaterial, uniforms: PoolUniforms) {
   const { items, edge, sideSpill } = GALLERY_LIGHTING.colourPools;
   const count = items.length;
   if (!count) return;
-  const uniforms = poolUniforms();
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -75,10 +76,15 @@ uniform float azPoolHeight[${count}];`,
   material.needsUpdate = true;
 }
 
-/** Paints pedestals and adds colour pools to the room's lower surfaces. */
+/**
+ * Paints pedestals and adds colour pools to the room's lower surfaces. Every
+ * material shares one set of uniforms, so changing a pool's colour (the
+ * animated accent prototype) updates the whole room at once. Returns them.
+ */
 export function applyColourPools(root: THREE.Object3D) {
   const { surfaces, surfaceMaterials } = GALLERY_LIGHTING.colourPools;
   const { pedestals } = GALLERY_LIGHTING;
+  const uniforms = poolUniforms();
   root.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     const list = Array.isArray(node.material) ? node.material : [node.material];
@@ -94,7 +100,8 @@ export function applyColourPools(root: THREE.Object3D) {
         material.roughness = pedestals.roughness;
         material.map = null;
       }
-      addPools(material);
+      addPools(material, uniforms);
     }
   });
+  return uniforms;
 }

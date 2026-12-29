@@ -32,6 +32,5 @@ export function versioned(path: string) {
 
 export const LOCAL_ASSETS = {
   skybox: versioned("/environments/skybox/rural_asphalt_road_4k.jpg"),
-  /** Drop the MP3 in public/audio/ (see Lois-Member-8 background music handoff). */
-  galleryMusic: versioned("/audio/aexbeats-safe_free-afro-beat-485507.mp3"),
+  // Background music tracks are listed in src/data/music.ts.
 };
