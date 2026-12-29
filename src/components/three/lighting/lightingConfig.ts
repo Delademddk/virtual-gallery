@@ -219,6 +219,29 @@ export const GALLERY_LIGHTING = {
     }[],
   },
 
+  /**
+   * PROTOTYPE (AZANIA feedback, 28 Dec 2026), on one pedestal only, for the
+   * team to review before it is used anywhere else: the coloured pool around
+   * `pool` slowly moves between restrained gold, terracotta and muted green.
+   * Like every pool it never lights the artifact itself, whose main light
+   * stays neutral warm white, so material colours read true. No bloom, no
+   * flashing: each colour holds for `hold` seconds and crossfades over `fade`.
+   * Static (first colour) with reduced motion or a stable camera; paused when
+   * the pool is off screen and whenever the gallery is paused. Costs one
+   * uniform update per frame (none on mobile between its 10 Hz updates); no
+   * extra light, draw call or shader. Turn off with `enabled: false`; compare
+   * in development with /gallery?accent=off or ?accent=static.
+   */
+  accentPrototype: {
+    enabled: true,
+    pool: "Portrait bust",
+    colors: ["#c49a45", "#b4643f", "#7d9573"],
+    /** Slightly gentler than the static pools. */
+    intensity: 0.95,
+    hold: 8,
+    fade: 6,
+  },
+
   /** Pedestals and plinths: matte warm white (they were exported without a material). */
   pedestals: {
     color: "#ece5d8",

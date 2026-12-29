@@ -22,7 +22,7 @@ const has = (re) => b.eval(`!!${byText(re)}`);
 const pos = () => b.eval(`window.__cap.camera ? [...window.__cap.camera.position.toArray(), window.__cap.camera.rotation.y].map(v => +v.toFixed(3)) : null`);
 const lockedEl = () => b.eval(`document.pointerLockElement ? document.pointerLockElement.tagName : null`);
 async function tap(selectorExpr) {
-  const r = await b.eval(`(() => { const el = ${selectorExpr}; if (!el) return null; const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  const r = await b.eval(`(() => { const el = ${selectorExpr}; if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
   if (!r) throw new Error("not found: " + selectorExpr);
   if (mobile) {
     await b.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r[0], y: r[1] }] });
@@ -122,7 +122,8 @@ try {
     // ---------- Mouse-look ----------
     const lk = await lockedEl();
     check("explicit Start exploring captures the mouse", lk === "CANVAS", String(lk));
-    check("persistent hint: Esc shows cursor", await b.eval(`/Esc\\s*show cursor and open controls/.test(document.querySelector('.gallery-mode-hint')?.textContent ?? '')`));
+    check("controls hint when exploring starts: mouse-look and Esc", await b.eval(`/move the mouse to look.*Esc for controls/.test(document.querySelector('.gallery-hint-card')?.textContent ?? '')`));
+    check("no persistent instruction box", await b.eval(`!document.querySelector('.gallery-mode-hint, .gallery-walk-hint')`));
     const a = await pos();
     await key("w", "KeyW", 87, -1); // hold W
     const bpos = softwareRendering ? await pos() : await movedFrom(a, 0.5, 8000);
@@ -193,7 +194,7 @@ try {
     await tap(byText("/^Resume exploring$/"));
     await b.sleep(400);
     check("drag-to-look: no capture", (await lockedEl()) === null);
-    check("drag-to-look hint", await b.eval(`/Drag to look/.test(document.querySelector('.gallery-mode-hint')?.textContent ?? '')`));
+    check("drag-to-look: walking, no instruction box covering the room", await b.eval(`!document.querySelector('.gallery-controls, .gallery-map, .gallery-panel, dialog[open]') && !document.querySelector('.gallery-mode-hint, .gallery-walk-hint, .gallery-crosshair')`));
     const d0 = await pos();
     await b.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 600, y: 200, button: "left", buttons: 1, clickCount: 1 });
     for (let i = 1; i <= 10; i++) {
@@ -211,7 +212,7 @@ try {
     check("toolbar click didn't open an exhibit behind it", await b.eval(`!document.querySelector('dialog[open] #exhibit-title')`));
     await ESC();
     await b.sleep(400);
-    check("drag mode: closing map returns to walking (no panel, no capture)", (await b.eval(`!document.querySelector('.gallery-controls') && !!document.querySelector('.gallery-mode-hint')`)) && (await lockedEl()) === null);
+    check("drag mode: closing map returns to walking (no panel, no capture)", (await b.eval(`!document.querySelector('.gallery-controls, .gallery-map, .gallery-panel, dialog[open]')`)) && (await lockedEl()) === null);
     await tap(`document.querySelector('[aria-label="Browse exhibits"]')`);
     check("toolbar Exhibits works in cursor mode", await b.eval(`!!document.querySelector('dialog[open] #exhibit-title')`));
     await tap(`document.querySelector('[aria-label="Close exhibit view"]')`);
@@ -235,7 +236,7 @@ try {
     await b.sleep(700);
     const f1 = await pos();
     checkMotion("blur pauses and clears held keys", Math.hypot(f1[0] - f0[0], f1[2] - f0[2]) < 0.01);
-    check("blur: walking resumes only on request", await b.eval(`!!document.querySelector('.gallery-mode-hint')`));
+    check("blur: walking resumes only on request", await b.eval(`!document.querySelector('.gallery-controls, .gallery-map, .gallery-panel, dialog[open]')`));
     await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: "w", code: "KeyW", windowsVirtualKeyCode: 87 });
 
     // ---------- Once per session ----------
@@ -258,7 +259,7 @@ try {
   } else {
     // ---------- Touch ----------
     check("touch: joystick shown", await b.eval(`!!document.querySelector('.movement-joystick') && !document.querySelector('[inert] .movement-joystick')`));
-    check("touch: hint mentions Pause", await b.eval(`/Pause for controls/.test(document.querySelector('.gallery-mode-hint')?.textContent ?? '')`));
+    check("touch: controls hint mentions the joystick and Pause", await b.eval(`/Joystick to walk.*Pause/.test(document.querySelector('.gallery-hint-card')?.textContent ?? '')`));
     const j = await b.eval(`(() => { const r = document.querySelector('.movement-joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     const m0 = await pos();
     await b.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: j[0], y: j[1] }] });
@@ -273,7 +274,7 @@ try {
     await tap(`[...document.querySelectorAll('.gallery-controls button')].find(x => x.textContent.trim() === 'Map')`);
     check("touch: Map opens", await b.eval(`!!document.querySelector('.gallery-map')`));
     await tap(`document.querySelector('[aria-label="Close gallery map"]')`);
-    check("touch: closing map returns to walking", await b.eval(`!!document.querySelector('.gallery-mode-hint')`));
+    check("touch: closing map returns to walking", await b.eval(`!document.querySelector('.gallery-controls, .gallery-map, .gallery-panel, dialog[open]')`));
   }
   if (process.env.RM) check("reduced motion: guide and controls have no animation", await b.eval(`(() => { const st = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).animationName : 'none'; }; return st('.gallery-controls') === 'none'; })()`));
   const errs = b.logs.filter((l) => /\[error\]|exception/i.test(l));

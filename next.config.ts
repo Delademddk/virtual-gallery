@@ -13,6 +13,22 @@ const nextConfig: NextConfig = {
   async headers() {
     const folders = "/:folder(images|environments|audio|arts-history)/:path*";
     return [
+      // The offline service worker (public/sw.js): always revalidated, so a
+      // fix reaches visitors on their next visit (Next.js PWA guide).
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          // connect-src: requests the worker passes on, e.g. the hosted model.
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'; connect-src 'self' https:" },
+        ],
+      },
+      // The offline download's file list changes with every build.
+      {
+        source: "/_next/static/azania-offline.json",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
+      },
       {
         source: folders,
         headers: [

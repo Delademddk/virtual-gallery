@@ -8,7 +8,7 @@
 // Screenshots, browser logs and results.json go to test-results/browser/.
 import { spawnSync } from "node:child_process";
 
-const suites = ["audio", "onboarding"];
+const suites = ["layout", "selection", "onboarding", "audio", "playlist", "offline"];
 const wanted = process.argv.slice(2).filter((name) => suites.includes(name));
 const failed = [];
 for (const name of wanted.length ? wanted : suites) {

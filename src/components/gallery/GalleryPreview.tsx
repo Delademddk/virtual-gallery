@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -21,6 +22,10 @@ import {
   ChevronRight,
   Images,
   MousePointer2,
+  Settings as SettingsIcon,
+  Volume2,
+  VolumeX,
+  Download,
 } from "lucide-react";
 import { useProgress } from "@react-three/drei";
 import GalleryMap from "./GalleryMap";
@@ -34,8 +39,20 @@ import GalleryGuide, {
   rememberGuide,
   type GuideDevice,
 } from "./GalleryGuide";
-import { forgetNarrationMusic } from "./AudioGuide";
-import { LOCAL_ASSETS } from "@/lib/assets";
+import ControlHint, {
+  controlHintDone,
+  rememberControlHint,
+  type HintDevice,
+} from "./ControlHint";
+import GallerySettings, { type SettingsSection } from "./GallerySettings";
+import { galleryAudio } from "@/lib/galleryAudio";
+import { DEFAULT_MUSIC_TRACK, swayAllowed } from "@/lib/galleryPreferences";
+import { useMusicQueue } from "@/src/hooks/useMusicAvailability";
+import {
+  preferenceStore,
+  useGalleryPreferences,
+  useReducedMotion,
+} from "@/src/hooks/useGalleryPreferences";
 import {
   reportGalleryAssetParseFailure,
   retryGalleryAsset,
@@ -173,21 +190,27 @@ export default function GalleryPreview() {
     move: { x: 0, y: 0 },
     look: { x: 0, y: 0 },
   });
-  const galleryMusic = useRef<HTMLAudioElement | null>(null);
+  const preferences = useGalleryPreferences();
+  const reducedMotion = useReducedMotion();
+  const stableCamera = preferences.stableCamera || reducedMotion;
   const [entered, setEntered] = useState(false);
   const resumeButton = useRef<HTMLButtonElement>(null);
   // Mouse-look (pointer lock) or drag-to-look with a visible cursor.
   const [lookMode, setLookMode] = useState<LookMode>("mouse");
   const lookModeRef = useRef<LookMode>("mouse");
   lookModeRef.current = lookMode;
-  const [locked, setLocked] = useState(false);
+  const [, setLocked] = useState(false);
   // The feature guide; `action` runs when it ends (null: replayed from Help).
   const [guide, setGuide] = useState<{ action: EntryAction | null } | null>(
     null,
   );
   const [walking, setWalking] = useState(false);
   const [resetKey, setResetKey] = useState(0);
-  const [hintVisible, setHintVisible] = useState(true);
+  /** The controls hint: shown once per session when exploring starts. */
+  const [hint, setHint] = useState<{ nudge: string | null } | null>(null);
+  /** What the visitor has done so far this session (for contextual hints). */
+  const done = useRef({ move: false, look: false, nudged: false });
+  const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [mouseNotice, setMouseNotice] = useState("");
   const [stops, setStops] = useState<TourStop[]>([]);
   const [mapOpen, setMapOpen] = useState(false);
@@ -222,7 +245,6 @@ export default function GalleryPreview() {
           );
         } else {
           setWalking(true);
-          setHintVisible(true);
           setMouseNotice("You’re at the viewing position.");
         }
       }
@@ -238,15 +260,15 @@ export default function GalleryPreview() {
   const pause = useCallback(() => {
     setWalking(false);
     setTourPlaying(false);
-    forgetNarrationMusic();
-    galleryMusic.current?.pause();
   }, []);
+  /**
+   * Call from the visitor's click or key press: browsers only start audio
+   * from a visitor's action. Whether music actually plays follows the
+   * gallery state (see `musicWanted` below) and the Sound settings.
+   */
   const playGalleryMusic = useCallback(() => {
-    const music = galleryMusic.current;
-    if (!music || !music.paused) return;
-    void music.play().catch(() => {
-      /* Browsers block autoplay until the visitor interacts with the gallery. */
-    });
+    galleryAudio.setWanted(true);
+    galleryAudio.unlock();
   }, []);
   // Denied, or the browser refused the request: show the controls with a
   // way to retry or switch to drag-to-look, never a half-working mouse-look.
@@ -281,7 +303,8 @@ export default function GalleryPreview() {
       setTourComplete(false);
       setTourNotice("");
       setWalking(true);
-      setHintVisible(true);
+      setSettings(null);
+      if (!controlHintDone()) setHint({ nudge: null });
       setMouseNotice(
         mode === "mouse" && !mouse && !touch
           ? "Mouse capture isn’t available in this browser, so drag-to-look is on."
@@ -301,11 +324,12 @@ export default function GalleryPreview() {
       setWalking(false);
     } else {
       setWalking(true);
-      setHintVisible(true);
       playGalleryMusic();
     }
   }, [playGalleryMusic]);
   const [touchControls, setTouchControls] = useState(false);
+  const touchControlsRef = useRef(false);
+  touchControlsRef.current = touchControls;
   const [ready, setReady] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
   const [help, setHelp] = useState(false);
@@ -340,6 +364,7 @@ export default function GalleryPreview() {
     setTourPlaying(false);
     setMapOpen(false);
     setHelp(false);
+    setSettings(null);
     setHovered(null);
     setSelected(id);
   }, []);
@@ -382,6 +407,7 @@ export default function GalleryPreview() {
   const openMap = () => {
     pause();
     setHelp(false);
+    setSettings(null);
     setSelected(null);
     setMapOpen(true);
   };
@@ -392,9 +418,41 @@ export default function GalleryPreview() {
   const openHelp = () => {
     pause();
     setMapOpen(false);
+    setSettings(null);
     setSelected(null);
     setHelp(true);
   };
+  const openSettings = (section: SettingsSection) => {
+    pause();
+    setMapOpen(false);
+    setHelp(false);
+    setSelected(null);
+    setSettings(section);
+  };
+  const closeSettings = useCallback(() => {
+    setSettings(null);
+    if (entered && tourIndex === null) returnFromPanel();
+  }, [entered, tourIndex, returnFromPanel]);
+  const toggleMute = () => {
+    preferenceStore.update({ musicMuted: !preferences.musicMuted });
+    galleryAudio.unlock();
+  };
+  /** Help: show the controls hint again next time exploring starts. */
+  const showHintAgain = () => {
+    rememberControlHint(false);
+    done.current = { move: false, look: false, nudged: false };
+    setHelp(false);
+    startExplore(lookMode);
+  };
+  const dismissHint = useCallback(() => {
+    rememberControlHint(true);
+    setHint(null);
+  }, []);
+  /** The visitor walked or looked around: the hint has done its job. */
+  const onActivity = useCallback((kind: "move" | "look") => {
+    done.current[kind] = true;
+  }, []);
+  const onFootstep = useCallback((strength: number) => galleryAudio.footstep(strength), []);
   const closeHelp = () => {
     setHelp(false);
     returnFromPanel();
@@ -456,11 +514,42 @@ export default function GalleryPreview() {
     stops.length,
     goToStop,
   ]);
+  // The hint leaves shortly after the visitor walks or looks around, or after
+  // 12 s; either way it is not shown again this session (Help brings it back).
+  // If they have only looked, or only walked, after a while one short
+  // contextual line explains the other, once.
   useEffect(() => {
     if (!walking) return;
-    const timer = window.setTimeout(() => setHintVisible(false), 9000);
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      const elapsed = performance.now() - started;
+      const { move, look, nudged } = done.current;
+      if (hint && !hint.nudge) {
+        if ((move || look) && elapsed > 2500) dismissHint();
+        else if (elapsed > 12000) dismissHint();
+        return;
+      }
+      if (hint?.nudge) {
+        if (move || elapsed > 30000) setHint(null);
+        return;
+      }
+      if (!nudged && controlHintDone() && look && !move && elapsed > 20000) {
+        done.current.nudged = true;
+        setHint({
+          nudge: touchControlsRef.current
+            ? "To walk, drag the joystick at the bottom left."
+            : "To walk, hold W A S D or the arrow keys.",
+        });
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [walking, hint, dismissHint]);
+  // Short notices ("You’re back at the entrance") fade after a few seconds.
+  useEffect(() => {
+    if (!mouseNotice || !walking) return;
+    const timer = window.setTimeout(() => setMouseNotice(""), 6000);
     return () => window.clearTimeout(timer);
-  }, [walking]);
+  }, [mouseNotice, walking]);
   useEffect(() => {
     if (
       entered &&
@@ -470,10 +559,11 @@ export default function GalleryPreview() {
       tourIndex === null &&
       selected === null &&
       !travel &&
-      !guide
+      !guide &&
+      !settings
     )
       resumeButton.current?.focus();
-  }, [entered, walking, help, mapOpen, tourIndex, selected, travel, guide]);
+  }, [entered, walking, help, mapOpen, tourIndex, selected, travel, guide, settings]);
   const [pointerLockAvailableOnClient, setPointerLockAvailableOnClient] =
     useState(true);
   useEffect(() => setPointerLockAvailableOnClient(pointerLockAvailable()), []);
@@ -484,8 +574,57 @@ export default function GalleryPreview() {
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
-  const overlayOpen = help || selected !== null || mapOpen || guide !== null;
+  const overlayOpen =
+    help || selected !== null || mapOpen || guide !== null || settings !== null;
+  // Music follows the visit: on while exploring, touring, viewing an exhibit,
+  // the guide or Settings (so a new track can be heard); off on the paused
+  // controls, Map and Help, and when leaving.
+  const musicWanted =
+    entered &&
+    !failed &&
+    !help &&
+    !mapOpen &&
+    (walking ||
+      tourIndex !== null ||
+      Boolean(travel) ||
+      selected !== null ||
+      guide !== null ||
+      settings !== null);
+  // The chosen track or playlist; offline, only tracks saved with the copy.
+  const music = useMusicQueue();
+  const musicQueue = music.queue;
+  const musicMode = music.choice.kind === "playlist" ? "playlist" : "track";
+  useEffect(() => {
+    galleryAudio.configure({
+      queue: musicQueue,
+      mode: musicMode,
+      volume: preferences.musicVolume,
+      muted: preferences.musicMuted,
+      background: preferences.narrationBackground,
+    });
+  }, [musicQueue, musicMode, preferences.musicVolume, preferences.musicMuted, preferences.narrationBackground]);
+  const musicOn = music.choice.kind !== "none" && !preferences.musicMuted && !music.state.paused;
+  useEffect(() => galleryAudio.setWanted(musicWanted), [musicWanted]);
+  const musicLevel = useSyncExternalStore(
+    galleryAudio.subscribe,
+    galleryAudio.getLevel,
+    () => "off",
+  );
+  // Leaving the gallery (another page, closing the tab) stops the music.
+  useEffect(() => {
+    const leave = () => galleryAudio.stop();
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
   const canMouseLook = !touchControls && pointerLockAvailableOnClient;
+  const hintDevice: HintDevice = touchControls
+    ? "touch"
+    : lookMode === "mouse" && canMouseLook
+      ? "mouse-look"
+      : "drag-look";
   const guideDevice: GuideDevice = touchControls
     ? "touch"
     : canMouseLook && (guide?.action === "explore" || (guide?.action !== "drag" && lookMode === "mouse"))
@@ -493,18 +632,11 @@ export default function GalleryPreview() {
       : "drag-look";
   return (
     <main
+      data-music={musicLevel}
       className={`gallery-page${entered ? " gallery-page--entered" : ""}${
         overlayOpen ? " gallery-page--overlay" : ""
       }`}
     >
-      <audio
-        ref={galleryMusic}
-        src={LOCAL_ASSETS.galleryMusic}
-        loop
-        // Streams from the moment the visitor enters (play), instead of
-        // fetching 6 MB while the room is still loading.
-        preload="none"
-      />
       <section
         className={`gallery-welcome${entered ? " gallery-welcome--entered" : ""}`}
         aria-label="Welcome to AZANIA"
@@ -563,6 +695,14 @@ export default function GalleryPreview() {
                   : "Walk with W A S D or the arrow keys and drag to look. Press Esc to open the controls."}
             </p>
           )}
+          <button
+            type="button"
+            className="gallery-welcome-offline"
+            onClick={() => setSettings("offline")}
+          >
+            <Download size={16} aria-hidden="true" />
+            Download for offline use, sound and view settings
+          </button>
           <div className="gallery-welcome-status" role="status">
             {failed ? (
               <>
@@ -593,6 +733,11 @@ export default function GalleryPreview() {
             onPointerLockChange={pointerLockChanged}
             onPointerLockError={pointerLockFailed}
             resetKey={resetKey}
+            fov={preferences.fov}
+            sway={swayAllowed(preferences, reducedMotion)}
+            stableCamera={stableCamera}
+            onFootstep={preferences.footsteps ? onFootstep : undefined}
+            onActivity={onActivity}
             active={
               !guide &&
               !help &&
@@ -655,6 +800,31 @@ export default function GalleryPreview() {
             <HelpCircle size={17} />
             <span className="gallery-nav-text">Help</span>
           </button>
+          <button
+            aria-label={musicOn ? "Mute music" : "Turn music on"}
+            aria-pressed={!musicOn}
+            className="gallery-header__sound"
+            onClick={() => {
+              if (musicOn) return toggleMute();
+              if (music.choice.kind === "none")
+                preferenceStore.update({ musicTrack: DEFAULT_MUSIC_TRACK, musicMuted: false });
+              else if (preferences.musicMuted) preferenceStore.update({ musicMuted: false });
+              // Also undoes a Pause from the playlist controls.
+              galleryAudio.play();
+            }}
+          >
+            {musicOn ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            <span className="gallery-nav-text">Sound</span>
+          </button>
+          <button
+            aria-label="Settings"
+            aria-expanded={settings !== null}
+            className="gallery-header__settings"
+            onClick={() => (settings ? closeSettings() : openSettings("sound"))}
+          >
+            <SettingsIcon size={17} />
+            <span className="gallery-nav-text">Settings</span>
+          </button>
           {(walking || tourPlaying || guide) && (
             <button
               className="gallery-header__pause"
@@ -678,43 +848,24 @@ export default function GalleryPreview() {
         !guide &&
         !help &&
         !mapOpen &&
+        !settings &&
         tourIndex === null &&
         !travel &&
         selected === null &&
         (walking ? (
           <>
-            <span className="gallery-crosshair" aria-hidden="true">
-              +
-            </span>
-            {((hintVisible && !touchControls) || mouseNotice) && (
-              <div
-                className={`gallery-walk-hint${touchControls ? " gallery-walk-hint--joystick" : ""}`}
-              >
-                {hintVisible && !touchControls && (
-                  <span>
-                    W A S D or arrow keys to walk ·{" "}
-                    {locked ? "move the mouse to look" : "drag to look"}
-                  </span>
-                )}
-                {mouseNotice && <span role="status">{mouseNotice}</span>}
+            {hint && (
+              <ControlHint
+                device={hintDevice}
+                nudge={hint.nudge}
+                onDismiss={hint.nudge ? () => setHint(null) : dismissHint}
+              />
+            )}
+            {mouseNotice && (
+              <div className="gallery-notice" role="status">
+                {mouseNotice}
               </div>
             )}
-            <div
-              className={`gallery-mode-hint${touchControls ? " gallery-mode-hint--touch" : ""}`}
-              role="note"
-            >
-              {touchControls ? (
-                "Joystick to walk · drag to look · Pause for controls"
-              ) : locked ? (
-                <>
-                  <kbd>Esc</kbd> show cursor and open controls
-                </>
-              ) : (
-                <>
-                  Drag to look · <kbd>Esc</kbd> open controls
-                </>
-              )}
-            </div>
             {hovered && findExhibit(hovered) && (
               <div className="exhibit-hover-hint" role="status">
                 <strong>{findExhibit(hovered)?.title}</strong>
@@ -762,6 +913,9 @@ export default function GalleryPreview() {
                 </button>
                 <button onClick={openHelp}>
                   <HelpCircle size={18} /> Help
+                </button>
+                <button onClick={() => openSettings("sound")} className="gallery-controls__settings">
+                  <SettingsIcon size={18} /> Settings: sound, view, offline
                 </button>
               </div>
               <div className="gallery-pause-secondary">
@@ -912,6 +1066,12 @@ export default function GalleryPreview() {
             <button className="underlined-link" onClick={replayGuide}>
               Replay the guide
             </button>
+            <button className="underlined-link" onClick={showHintAgain}>
+              Show the controls hint again
+            </button>
+            <button className="underlined-link" onClick={() => openSettings("sound")}>
+              Settings: sound, view, offline
+            </button>
             <button
               className="underlined-link"
               aria-pressed={touchControls}
@@ -930,7 +1090,13 @@ export default function GalleryPreview() {
           currentId={selected}
           onChange={setSelected}
           onClose={closeExhibit}
-          music={galleryMusic}
+        />
+      )}
+      {settings && (
+        <GallerySettings
+          section={settings}
+          reducedMotion={reducedMotion}
+          onClose={entered ? closeSettings : () => setSettings(null)}
         />
       )}
       {guide && (

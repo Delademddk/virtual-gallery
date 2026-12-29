@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { join, relative, sep } from "node:path";
 
 const root = join(process.cwd(), "public");
-const folders = ["images/paintings", "images/hero", "environments/skybox", "arts-history", "audio", "audio/narration", "audio/narration-levelled", "audio/narration-with-music"];
+const folders = ["images/paintings", "images/hero", "environments/skybox", "arts-history", "audio", "audio/narration", "audio/narration-levelled", "audio/narration-with-music", "audio/music"];
 const versions = {};
 for (const folder of folders) {
   const dir = join(root, folder);

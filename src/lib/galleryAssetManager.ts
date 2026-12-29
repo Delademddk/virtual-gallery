@@ -40,6 +40,11 @@ export type GalleryAssetManagerOptions = {
   now?: () => number;
   cacheName?: string;
   maxAgeMs?: number;
+  /**
+   * Looks the model up in the visitor's offline copy (src/lib/offlinePack.ts).
+   * That copy never expires: it is replaced only by a complete newer one.
+   */
+  findOffline?: (url: string) => Promise<Response | undefined>;
 };
 
 /** Same as markGallery in galleryTiming.ts (kept local for the Node tests). */
@@ -238,8 +243,10 @@ export class GalleryAssetManager {
         cache = undefined;
       }
 
-      if (!skipCache && cache) {
-        const cached = await this.readCachedResource(cache);
+      if (!skipCache) {
+        const cached =
+          (cache ? await this.readCachedResource(cache) : null) ??
+          (await this.readOfflineResource());
         this.setSnapshot({ cacheLookupMs: this.now() - cacheStartedAt });
         if (cached) {
           markGallery("model-from-cache");
@@ -249,7 +256,15 @@ export class GalleryAssetManager {
         this.setSnapshot({ cacheLookupMs: this.now() - cacheStartedAt });
       }
 
-      return await this.download(cache);
+      try {
+        return await this.download(cache);
+      } catch (error) {
+        // "Try again" skips the caches; with no connection, the visitor's
+        // offline copy is still the best answer.
+        const offline = skipCache ? await this.readOfflineResource() : null;
+        if (!offline) throw error;
+        return this.prepareResource(offline, "persistent-cache");
+      }
     } catch (error) {
       this.setSnapshot({
         phase: "error",
@@ -279,6 +294,19 @@ export class GalleryAssetManager {
       } catch {
         // Cache failures never prevent the normal HTTP loading path.
       }
+      return null;
+    }
+  }
+
+  private async readOfflineResource() {
+    if (!this.options.findOffline) return null;
+    try {
+      const response = await this.options.findOffline(this.options.modelUrl);
+      if (!response?.ok) return null;
+      const blob = await response.blob();
+      await validateGlb(blob);
+      return blob;
+    } catch {
       return null;
     }
   }

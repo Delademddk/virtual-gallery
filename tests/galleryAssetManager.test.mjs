@@ -307,3 +307,57 @@ test("a site-relative model URL reuses its own cache entry", async () => {
   assert.equal(requests, 0);
   assert.equal(entries.size, 1);
 });
+
+test("an expired model cache falls back to the visitor's offline copy, without the network", async () => {
+  const storage = new MemoryCacheStorage();
+  const url = "https://assets.example/models/gallery.glb";
+  // Cached 30 days ago: past the 7-day limit of the normal model cache.
+  storage.cache.entries.set(url, glbResponse({ cachedAt: 1_000 - 30 * 24 * 60 * 60 * 1000 }));
+  let fetches = 0;
+  const manager = new GalleryAssetManager({
+    modelUrl: url,
+    fetchImpl: async () => {
+      fetches += 1;
+      throw new TypeError("Failed to fetch (offline)");
+    },
+    getCacheStorage: () => storage,
+    createObjectURL: () => "blob:offline",
+    revokeObjectURL: () => undefined,
+    now: () => 1_000,
+    findOffline: async (requested) => (requested === url ? glbResponse({ payloadBytes: 16 }) : undefined),
+  });
+  const resource = await manager.load();
+  assert.equal(fetches, 0);
+  assert.equal(resource.source, "persistent-cache");
+  assert.equal(resource.size, 28);
+});
+
+test("Try again with no connection still opens the offline copy", async () => {
+  const url = "https://assets.example/models/gallery.glb";
+  const manager = new GalleryAssetManager({
+    modelUrl: url,
+    fetchImpl: async () => {
+      throw new TypeError("Failed to fetch (offline)");
+    },
+    getCacheStorage: () => new MemoryCacheStorage(),
+    createObjectURL: () => "blob:offline",
+    revokeObjectURL: () => undefined,
+    findOffline: async () => glbResponse(),
+  });
+  const resource = await manager.retry();
+  assert.equal(resource.source, "persistent-cache");
+  assert.equal(manager.getSnapshot().phase, "ready");
+});
+
+test("a corrupt offline copy is ignored rather than shown as a broken room", async () => {
+  const manager = new GalleryAssetManager({
+    modelUrl: "https://assets.example/models/gallery.glb",
+    fetchImpl: async () => glbResponse({ payloadBytes: 2 }),
+    getCacheStorage: () => undefined,
+    createObjectURL: () => "blob:x",
+    revokeObjectURL: () => undefined,
+    findOffline: async () => new Response(new Uint8Array([1, 2, 3])),
+  });
+  const resource = await manager.load();
+  assert.equal(resource.source, "network");
+});
